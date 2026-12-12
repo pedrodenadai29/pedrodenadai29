@@ -17,15 +17,18 @@ At **Facchini S/A**, I contribute as a **Key User for SAP S/4HANA Production Pla
 
 ## Selected projects
 
-I highlight a small set of projects that best represent the connection between industrial engineering, optimization, and software. The profile is intentionally selective; the complete public portfolio is available in the repositories list.
+The projects below represent my main work at the intersection of process engineering, manufacturing, and digital solutions. The rest of my public portfolio remains available through the repositories index.
 
 | Project | What it demonstrates |
 | --- | --- |
-| [**Gestão de Tempos**](https://github.com/pedrodenadai29/gestao-de-tempos) | Industrial time-study workflows, routes and operations, factory-level access, deviation analysis, and review management. |
-| [**Portal da Engenharia de Processos**](https://github.com/pedrodenadai29/portal-engenharia) | Engineering portal integrating MES navigation, operational consultation, data visualization, and a local knowledge assistant. |
-| [**Gestão de Eficiência**](https://github.com/pedrodenadai29/eficiencia) | Production efficiency, capacity, operational workflows, data imports, and management reporting. |
-| [**Otimizador de Layout Fabril**](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | Python prototype using Simulated Annealing to evaluate machine positioning and estimated production-flow distances. |
-| [**Alocador de Cortes de Tubos**](https://github.com/pedrodenadai29/otimizacao-corte-tubos) | Python-based cutting allocation, material utilization, and waste estimation using a sequential heuristic. |
+| [**Gestão de Eficiência**](https://github.com/pedrodenadai29/eficiencia) | Production efficiency, capacity analysis, operational workflows, data imports, and management reporting. |
+| [**Guia de Diagnóstico**](https://github.com/pedrodenadai29/guia-de-diagnostico) | Searchable troubleshooting guidance, diagnostic workflows, and responsive PWA experience for industrial support. |
+| [**Melhoria Contínua**](https://github.com/pedrodenadai29/melhoria-continua) | Improvement initiatives, KPIs, audit workflows, and management indicators. |
+| [**Gestão de Tempos**](https://github.com/pedrodenadai29/gestao-de-tempos) | Industrial time studies, routes and operations, factory-level access, deviation analysis, and review cycles. |
+| [**Gestão de Retrabalho**](https://github.com/pedrodenadai29/gestao-de-retrabalho) | Structured rework requests, process tracking, workflow stages, and operational consultation. |
+| [**Entrada Fiscal**](https://github.com/pedrodenadai29/entrada-fiscal) | Receiving workflows, fiscal and operational checks, traceability, and status monitoring. |
+| [**Gestão de Chapas**](https://github.com/pedrodenadai29/solicitacao-de-chapas) | Sheet-metal requests, material records, consumption tracking, and workflow management. |
+| [**Gestão de HUB**](https://github.com/pedrodenadai29/gestao-de-hub) | Internal material-flow tracking, discrepancy handling, and operational indicators. |
 
 [Explore all public repositories](https://github.com/pedrodenadai29?tab=repositories)
 
