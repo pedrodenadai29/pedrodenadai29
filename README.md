@@ -17,17 +17,17 @@ My work combines industrial engineering with technology: SAP process design, man
 
 ## Selected work
 
-I focus this section on a small number of projects that best represent my current work. Company and customer systems remain private; this profile describes them only at a high level.
+This section highlights a small number of projects that best represent my current work. Internal systems are described at a high level; only approved, generic portfolio work is linked.
 
-| Project | Scope | Visibility |
+| Project | Scope | Portfolio note |
 | --- | --- | --- |
-| **Gestão ASO** | Full-stack platform in production for occupational-health administration, exam workflows, document validity, financial operations, reporting, and management indicators. Built with HTML, CSS, JavaScript, Node.js, Vercel Serverless Functions, Supabase, and PostgreSQL. | Private |
-| **3Dena** | 3D-printing workflow platform covering model discovery, STL/3MF visualization, print preparation, slicing, material costs, and commercial quotations. | Private |
-| **Gestão de Tempos** | Industrial time-study system for routes, operations, measurements, factory-level access, deviation analysis, and review cycles. | Private |
-| **Portal da Engenharia de Processos** | Internal engineering portal integrating MES navigation, factory/sector information, operational consultation, exports, and a local knowledge assistant. | Private |
-| [**Intelligent Factory Layout**](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | Public optimization prototype using Simulated Annealing to evaluate machine positioning and estimated production-flow distances. | Public |
+| **Gestão ASO** | Full-stack platform for occupational-health administration, exam workflows, document validity, financial operations, reporting, and management indicators. Built with HTML, CSS, JavaScript, Node.js, Vercel Serverless Functions, Supabase, and PostgreSQL. | Internal product |
+| **3Dena** | 3D-printing workflow platform covering model discovery, STL/3MF visualization, print preparation, slicing, material costs, and commercial quotations. | Internal product |
+| **Gestão de Tempos** | Industrial time-study system for routes, operations, measurements, factory-level access, deviation analysis, and review cycles. | Internal engineering system |
+| **Portal da Engenharia de Processos** | Internal engineering portal integrating MES navigation, factory/sector information, operational consultation, exports, and a local knowledge assistant. | Internal engineering system |
+| [**Intelligent Factory Layout**](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | Public optimization prototype using Simulated Annealing to evaluate machine positioning and estimated production-flow distances. | Public prototype |
 
-I also develop internal tools for efficiency management, continuous improvement, rework workflows, fiscal auditing, product governance, training, and manufacturing operations. Their source code and operational data are kept in private repositories.
+I also develop tools for efficiency management, continuous improvement, rework workflows, fiscal auditing, product governance, training, and manufacturing operations.
 
 ## Technology
 
