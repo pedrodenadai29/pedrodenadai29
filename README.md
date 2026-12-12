@@ -1,33 +1,58 @@
 # Pedro Cicilini de Nadai
 
-**Process Engineering | SAP S/4HANA | Manufacturing | Continuous Improvement**
+**Mechanical Engineer | SAP S/4HANA PP Key User | Process Engineering | Software & Data**
 
-I work at the intersection of process engineering, manufacturing operations and technology. My interests include improving industrial processes, translating operational needs into practical systems, and using data and automation to support better decisions.
+[LinkedIn](https://www.linkedin.com/in/pedrodenadai29/) · [GitHub](https://github.com/pedrodenadai29)
 
-## Current focus
+I am a Mechanical Engineer graduated from **UNESP**, working at the intersection of **manufacturing, process engineering, digital transformation, and software development**. I enjoy translating operational challenges into well-defined processes, data-driven analysis, and practical digital solutions.
 
-- **SAP S/4HANA:** Key User activities in migration projects, process design, unit and integration testing, end-user enablement, and Variant Configuration.
-- **Process engineering:** process mapping, standardization, operational workflows and continuous improvement.
-- **Manufacturing technology:** production planning, shop-floor information, industrial automation and optimization.
-- **Data and software:** Python, analytical tools, dashboards and practical applications for operational problems.
+My work combines industrial knowledge with technology — from SAP process design and continuous improvement to full-stack applications, automation, and analytical tools.
 
-## Areas of interest
+## Professional focus
 
-- Industrial engineering and operational excellence.
-- Data analysis and decision support.
-- Software development and process automation.
-- Optimization methods applied to manufacturing.
+- **SAP S/4HANA — Production Planning (PP):** Key User at Facchini S/A, contributing to the implementation since April 2025. Activities include manufacturing process mapping and design, cross-functional alignment, configuration and validation, unit and integrated testing, and end-user training.
+- **Variant Configuration & process integration:** Supporting product and manufacturing process structures, connecting Engineering, Production, and related business areas.
+- **Process and manufacturing engineering:** Continuous improvement, operational efficiency, production workflows, industrial data, and optimization.
+- **Software and data:** Developing applications and analytical tools that connect business rules, databases, automation, and user-facing workflows.
 
 ## Selected projects
 
-- [Distribution of welding robot production orders](https://github.com/pedrodenadai29/distribuicao-ordens-robos)
-- [Tube cutting allocation](https://github.com/pedrodenadai29/otimizacao-corte-tubos)
-- [Intelligent factory layout](https://github.com/pedrodenadai29/layout-inteligente-fabrica)
-- [Painting quality monitoring](https://github.com/pedrodenadai29/controle-qualidade-pintura)
-- [Production tracking dashboard](https://github.com/pedrodenadai29/dashboard-apontamento-producao)
+### Industrial engineering and operations
 
-These repositories include prototypes and tools developed to explore practical improvements in industrial and operational contexts. Their READMEs describe the implementation status and limitations of each project.
+| Project | What it explores |
+| --- | --- |
+| [Welding Robot Order Allocation](https://github.com/pedrodenadai29/distribuicao-ordens-robos) | Python tools for allocating production orders to welding robots, balancing workload, and generating utilization reports. |
+| [Tube Cutting Allocation](https://github.com/pedrodenadai29/otimizacao-corte-tubos) | Heuristic cutting allocation, material utilization, and scrap estimation for tube-cutting scenarios. |
+| [Intelligent Factory Layout](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | A Simulated Annealing prototype for evaluating machine positioning and estimated production-flow distances. |
+| [Painting Quality Monitoring](https://github.com/pedrodenadai29/controle-qualidade-pintura) | Measurement records and visual monitoring of painting-process quality over time and across shifts. |
+| [Production Tracking Dashboard](https://github.com/pedrodenadai29/dashboard-apontamento-producao) | A Python/Dash application for tracking product movement through manufacturing stages and exporting operational data. |
+
+### Software engineering and digital systems
+
+- **Gestão ASO** — A web platform in production for occupational-health operations, including customer and provider management, exam scheduling, document validity, financial workflows, reports, and management indicators. Built with HTML, CSS, JavaScript, Node.js, Vercel Serverless Functions, Supabase, and PostgreSQL.
+- **3Dena** — A 3D-printing workflow platform covering model discovery, STL/3MF visualization, print preparation, slicing, material costs, and commercial quotations. The project combines React, TypeScript, Three.js, Python, FastAPI, and database-backed services.
+- **Private industrial systems** — Digital tools for operational efficiency, time management, continuous improvement, rework workflows, engineering/MES information, fiscal auditing, and process management. Company-related repositories are kept private.
+
+## Technology
+
+- **ERP & industrial processes:** SAP S/4HANA (PP), Variant Configuration, TOTVS, manufacturing processes, continuous improvement.
+- **Software development:** Python, JavaScript, Node.js, HTML5, CSS3, React, TypeScript, FastAPI.
+- **Data & databases:** SQL, PostgreSQL, Supabase, Pandas, NumPy, SciPy, scikit-learn, Power BI.
+- **Engineering & automation:** MATLAB, C/C++, Arduino, SolidWorks, AutoCAD.
+
+## Education and research
+
+- **MBA Executive in Data Analytics, Artificial Intelligence and Data Science** — USP/ESALQ (May 2026–May 2028, in progress).
+- **B.Sc. in Mechanical Engineering** — UNESP, São Paulo State University (2015–2022).
+- **Undergraduate research:** Guided-wave models for damage prognosis in composite-material structures, supported by FAPESP; and environmental influences on infrared sensors used in line-following vehicles.
+
+## Languages
+
+- Portuguese — Native
+- English — Advanced
+- Spanish — Basic
 
 ## Connect
 
-[GitHub profile](https://github.com/pedrodenadai29)
+- [LinkedIn](https://www.linkedin.com/in/pedrodenadai29/)
+- [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
