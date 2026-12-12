@@ -1,50 +1,46 @@
 # Pedro Cicilini de Nadai
 
-**Mechanical Engineer | SAP S/4HANA PP Key User | Process Engineering | Software & Data**
+**Mechanical Engineer | SAP S/4HANA PP Key User | Process Engineering & Continuous Improvement | Software & Data**
 
-[LinkedIn](https://www.linkedin.com/in/pedrodenadai29/) · [GitHub](https://github.com/pedrodenadai29)
+[LinkedIn](https://www.linkedin.com/in/pedronadai29/) · [GitHub](https://github.com/pedrodenadai29)
 
-I am a Mechanical Engineer graduated from **UNESP**, working at the intersection of **manufacturing, process engineering, digital transformation, and software development**. I enjoy translating operational challenges into well-defined processes, data-driven analysis, and practical digital solutions.
+I am a Mechanical Engineer graduated from **UNESP**, working at the intersection of **manufacturing, process engineering, digital transformation, and software development**. I turn operational challenges into structured processes, data-driven analysis, and practical digital products.
 
-My work combines industrial knowledge with technology — from SAP process design and continuous improvement to full-stack applications, automation, and analytical tools.
+My work combines industrial engineering with technology: SAP process design, manufacturing integration, continuous improvement, optimization, full-stack applications, automation, and data analysis.
 
 ## Professional focus
 
-- **SAP S/4HANA — Production Planning (PP):** Key User at Facchini S/A, contributing to the implementation since April 2025. Activities include manufacturing process mapping and design, cross-functional alignment, configuration and validation, unit and integrated testing, and end-user training.
-- **Variant Configuration & process integration:** Supporting product and manufacturing process structures, connecting Engineering, Production, and related business areas.
-- **Process and manufacturing engineering:** Continuous improvement, operational efficiency, production workflows, industrial data, and optimization.
-- **Software and data:** Developing applications and analytical tools that connect business rules, databases, automation, and user-facing workflows.
+- **SAP S/4HANA — Production Planning (PP):** Key User at Facchini S/A, contributing to the implementation since April 2025. Work includes process mapping and design, cross-functional alignment, Variant Configuration, unit and integrated testing, scenario validation, and end-user training.
+- **Manufacturing and process engineering:** Continuous improvement, production workflows, operational efficiency, time studies, capacity analysis, and optimization.
+- **Software engineering:** Requirements, data modeling, business rules, full-stack development, APIs, database design, automation, and application security.
+- **Data and decision support:** Industrial data analysis, dashboards, reporting, and tools that connect engineering processes with operational management.
 
-## Selected projects
+## Selected work
 
-### Industrial engineering and operations
+I focus this section on a small number of projects that best represent my current work. Company and customer systems remain private; this profile describes them only at a high level.
 
-| Project | What it explores |
-| --- | --- |
-| [Welding Robot Order Allocation](https://github.com/pedrodenadai29/distribuicao-ordens-robos) | Python tools for allocating production orders to welding robots, balancing workload, and generating utilization reports. |
-| [Tube Cutting Allocation](https://github.com/pedrodenadai29/otimizacao-corte-tubos) | Heuristic cutting allocation, material utilization, and scrap estimation for tube-cutting scenarios. |
-| [Intelligent Factory Layout](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | A Simulated Annealing prototype for evaluating machine positioning and estimated production-flow distances. |
-| [Painting Quality Monitoring](https://github.com/pedrodenadai29/controle-qualidade-pintura) | Measurement records and visual monitoring of painting-process quality over time and across shifts. |
-| [Production Tracking Dashboard](https://github.com/pedrodenadai29/dashboard-apontamento-producao) | A Python/Dash application for tracking product movement through manufacturing stages and exporting operational data. |
+| Project | Scope | Visibility |
+| --- | --- | --- |
+| **Gestão ASO** | Full-stack platform in production for occupational-health administration, exam workflows, document validity, financial operations, reporting, and management indicators. Built with HTML, CSS, JavaScript, Node.js, Vercel Serverless Functions, Supabase, and PostgreSQL. | Private |
+| **3Dena** | 3D-printing workflow platform covering model discovery, STL/3MF visualization, print preparation, slicing, material costs, and commercial quotations. | Private |
+| **Gestão de Tempos** | Industrial time-study system for routes, operations, measurements, factory-level access, deviation analysis, and review cycles. | Private |
+| **Portal da Engenharia de Processos** | Internal engineering portal integrating MES navigation, factory/sector information, operational consultation, exports, and a local knowledge assistant. | Private |
+| [**Intelligent Factory Layout**](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | Public optimization prototype using Simulated Annealing to evaluate machine positioning and estimated production-flow distances. | Public |
 
-### Software engineering and digital systems
-
-- **Gestão ASO** — A web platform in production for occupational-health operations, including customer and provider management, exam scheduling, document validity, financial workflows, reports, and management indicators. Built with HTML, CSS, JavaScript, Node.js, Vercel Serverless Functions, Supabase, and PostgreSQL.
-- **3Dena** — A 3D-printing workflow platform covering model discovery, STL/3MF visualization, print preparation, slicing, material costs, and commercial quotations. The project combines React, TypeScript, Three.js, Python, FastAPI, and database-backed services.
-- **Private industrial systems** — Digital tools for operational efficiency, time management, continuous improvement, rework workflows, engineering/MES information, fiscal auditing, and process management. Company-related repositories are kept private.
+I also develop internal tools for efficiency management, continuous improvement, rework workflows, fiscal auditing, product governance, training, and manufacturing operations. Their source code and operational data are kept in private repositories.
 
 ## Technology
 
-- **ERP & industrial processes:** SAP S/4HANA (PP), Variant Configuration, TOTVS, manufacturing processes, continuous improvement.
+- **ERP and industrial processes:** SAP S/4HANA PP, Variant Configuration, TOTVS, process mapping, manufacturing integration, continuous improvement.
 - **Software development:** Python, JavaScript, Node.js, HTML5, CSS3, React, TypeScript, FastAPI.
-- **Data & databases:** SQL, PostgreSQL, Supabase, Pandas, NumPy, SciPy, scikit-learn, Power BI.
-- **Engineering & automation:** MATLAB, C/C++, Arduino, SolidWorks, AutoCAD.
+- **Data and databases:** SQL, PostgreSQL, Supabase, Pandas, NumPy, SciPy, scikit-learn, Power BI.
+- **Engineering and automation:** MATLAB, C/C++, Arduino, SolidWorks, AutoCAD.
 
 ## Education and research
 
-- **MBA Executive in Data Analytics, Artificial Intelligence and Data Science** — USP/ESALQ (May 2026–May 2028, in progress).
+- **MBA Executive in Data Analytics, Artificial Intelligence and Data Science** — USP/ESALQ (2026–2028, in progress).
 - **B.Sc. in Mechanical Engineering** — UNESP, São Paulo State University (2015–2022).
-- **Undergraduate research:** Guided-wave models for damage prognosis in composite-material structures, supported by FAPESP; and environmental influences on infrared sensors used in line-following vehicles.
+- **Undergraduate research:** Guided-wave models for damage prognosis in composite-material structures, supported by FAPESP; and environmental influences on infrared sensors used in line-following vehicles. Member of the GMSINT research group.
 
 ## Languages
 
@@ -54,5 +50,5 @@ My work combines industrial knowledge with technology — from SAP process desig
 
 ## Connect
 
-- [LinkedIn](https://www.linkedin.com/in/pedrodenadai29/)
-- [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
+- [LinkedIn](https://www.linkedin.com/in/pedronadai29/)
+- [All public repositories](https://github.com/pedrodenadai29?tab=repositories)
