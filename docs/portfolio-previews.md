@@ -54,6 +54,14 @@ Local demonstration session showing an empty records table.
 
 ![Financing Process Management — local demonstration](previews/processo-financiamento.jpg)
 
+### Robotic Welding Order Allocation
+
+[Project repository](https://github.com/pedrodenadai29/distribuicao-ordens-robos) · [Source snapshot](https://github.com/pedrodenadai29/distribuicao-ordens-robos/tree/6b2e1856bd64cd519726b8d711b51d7171712a33)
+
+Generated locally by the existing allocation script using fictional orders and demonstration robot identifiers. Times and utilization are illustrative, not production records.
+
+![Robotic welding order allocation — synthetic demonstration](previews/distribuicao-ordens-robos.jpg)
+
 ## Existing project demonstrations
 
 ### Production Tracking Dashboard
