@@ -40,41 +40,40 @@ jobs:
               run(["git","clone","--depth","1","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)])
               actual=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
               if actual!=sha:raise RuntimeError("snapshot changed")
-              run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt"),"Pillow"])
-              from PIL import Image
+              run([sys.executable,"-m","venv",str(base/"venv")])
+              python=str(base/"venv"/"bin"/"python")
+              run([python,"-m","pip","install","-r",str(root/"requirements.txt"),"Pillow"])
+              run([python,"-c","from PIL import Image"])
               env={**os.environ,"MPLBACKEND":"Agg","PYTHONIOENCODING":"utf-8"}
               if name=="controle-qualidade-pintura":
                   for shift,vals in (("DIA",[[76,79,82,78],[73,80,84,81]]),("NOITE",[[77,81,79,82],[74,78,80,83]])):
                       lines=[f"{day+1:02d}/12/2026, DEMO-{i+1:02d}, {v}\n" for i,series in enumerate(vals) for day,v in enumerate(series)]
                       (data/f"DADOS-PINTURA-{shift}.txt").write_text("".join(lines),encoding="utf-8")
-                  run([sys.executable,str(root/"PINTURA-DIA-E-NOITE.py")],cwd=data,input="\n\n",text=True,env={**env,"PINTURA_DIRETORIO":str(data),"PINTURA_SAIDA":str(out)})
+                  run([python,str(root/"PINTURA-DIA-E-NOITE.py")],cwd=data,input="\n\n",text=True,env={**env,"PINTURA_DIRETORIO":str(data),"PINTURA_SAIDA":str(out)})
                   candidates=list(out.glob("PINTURA_DIA_*.png"))
                   mode="synthetic-measurement-chart"
               elif name=="distribuicao-ordens-robos":
-                  from pyexcel_ods import save_data
                   ids=[f"999{i:04d}01" for i in range(1,7)]
                   times=[5,7,6,8,9,4];qty=[30,42,50,25,40,55]
                   csv=data/"demo.csv";csv.write_text("id;tempo\n"+"".join(f"{i};{t}\n" for i,t in zip(ids,times)),encoding="utf-8")
                   ods=data/"demo.ods"
                   rows=[["item","Descrição","Qt. Ordem","Início"]]+[[i,f"DEMO-{k+1:02d}",q,(datetime.date.today()+datetime.timedelta(days=k%3)).strftime("%d/%m/%Y")] for k,(i,q) in enumerate(zip(ids,qty))]
-                  save_data(str(ods),OrderedDict([("Demo",rows)]))
-                  run([sys.executable,str(root/"Relatorio-das-Ordens-dos-Robos.py")],cwd=data,input="\n",text=True,env={**env,"ROBOS_CSV":str(csv),"ROBOS_ODS":str(ods),"ROBOS_DIRETORIO":str(out)})
+                  run([python,"-c","import json,sys;from collections import OrderedDict;from pyexcel_ods import save_data;save_data(sys.argv[1],OrderedDict([('Demo',json.loads(sys.argv[2]))]))",str(ods),json.dumps(rows,ensure_ascii=False)])
+                  run([python,str(root/"Relatorio-das-Ordens-dos-Robos.py")],cwd=data,input="\n",text=True,env={**env,"ROBOS_CSV":str(csv),"ROBOS_ODS":str(ods),"ROBOS_DIRETORIO":str(out)})
                   candidates=list(out.glob("Tempo_Robos_*.png"))
                   mode="synthetic-robot-utilization-chart"
               else:
                   # Leave the raw-material field empty: no operational material identifiers in the report.
                   stdin="\n".join(["6000","4500","","2000","3","","1500","2","","1000","4","","",""])+"\n"
-                  run([sys.executable,str(root/"Corte-de-Tubos.py")],cwd=out,input=stdin,text=True,env=env)
+                  run([python,str(root/"Corte-de-Tubos.py")],cwd=out,input=stdin,text=True,env=env)
                   pdfs=list(out.glob("*.pdf"))
                   if len(pdfs)!=1 or not shutil.which("pdftoppm"):raise RuntimeError("PDF preview unavailable")
                   run(["pdftoppm","-f","1","-l","1","-scale-to","1440","-png","-singlefile",str(pdfs[0]),str(out/"preview")])
                   candidates=[out/"preview.png"]
                   mode="synthetic-cutting-report"
               if len(candidates)!=1 or not candidates[0].is_file():raise RuntimeError("expected generated output unavailable")
-              with Image.open(candidates[0]) as image:
-                  image=image.convert("RGB");image.thumbnail((1440,1100))
-                  if min(image.size)<250:raise RuntimeError("unusable generated preview")
-                  image.save(temp/"preview.jpg","JPEG",quality=83,optimize=True)
+              conversion="from PIL import Image;import sys;im=Image.open(sys.argv[1]).convert('RGB');im.thumbnail((1440,1100));assert min(im.size)>=250;im.save(sys.argv[2],'JPEG',quality=83,optimize=True)"
+              run([python,"-c",conversion,str(candidates[0]),str(temp/"preview.jpg")])
               metadata={"repo":name,"sha":sha,"mode":mode,"size":(temp/"preview.jpg").stat().st_size}
               (temp/"preview-metadata.json").write_text(json.dumps(metadata),encoding="utf-8")
               print("PREVIEW_INFO "+json.dumps(metadata),flush=True)
