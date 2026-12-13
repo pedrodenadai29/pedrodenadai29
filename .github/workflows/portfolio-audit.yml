@@ -48,8 +48,50 @@ jobs:
               if not path.is_file():return None,"source-unavailable"
               return path.read_text(encoding="utf-8-sig"),"expected-file"
 
+          def classify_profile_reference(clone,tree,finding,history):
+              # Exact fingerprints of the public API labels and browser preference namespace
+              # verified in the two application repositories. These are not general exclusions.
+              import ast
+              raw=str(finding.get("File","")).replace("\\","/")
+              for prefix in ("/target/","/repo/","target/","repo/","./"):
+                  if raw.startswith(prefix):raw=raw[len(prefix):]
+              if raw not in {".github/workflows/portfolio-audit.yml",".github/workflows/portfolio-security-triage.yml"}:
+                  return "unresolved-profile-file"
+              if history:
+                  commit=str(finding.get("Commit",""))
+                  if not re.fullmatch(r"[a-fA-F0-9]{40,64}",commit):return "unresolved-profile-commit"
+                  result=cmd(["git","-C",str(clone),"show",commit+":"+raw],timeout=60)
+                  if result.returncode:return "unresolved-profile-source"
+                  source=result.stdout
+              else:
+                  source=(tree/raw).read_text(encoding="utf-8-sig")
+              if not all(x in source for x in ("def classify(","verified-public-api-documentation","verified-browser-preference-namespace")):
+                  return "unresolved-profile-context"
+              first=int(finding.get("StartLine",0));last=int(finding.get("EndLine",0));lines=source.splitlines()
+              value=str(finding.get("Secret",""));match=str(finding.get("Match",""))
+              if not value or value not in match or first!=last or not 1<=first<=len(lines):
+                  return "unresolved-profile-range"
+              line=lines[first-1].strip()
+              if value not in line:return "unresolved-profile-source-mismatch"
+              public_ids={
+                  "2e4c2c3042410888dcce996fee0ab72a8c3f33ff73612078c4ea6314be1565c1",
+                  "8aaa14ae5ff0e14e912746b48a2e888dc24b8de41a904fa2447e0712f34de61b",
+                  "f1e4f7e3839df81d632e972fb3e3bca40906cf6d53a6e810abaf905d61bc7d73"
+              }
+              digest=lambda v:hashlib.sha256(v.encode("utf-8")).hexdigest()
+              if line.startswith("documented_api_names=set(") and line.endswith(")"):
+                  items=ast.literal_eval(line[len("documented_api_names=set("):-1])
+                  if isinstance(items,list) and len(items)==3 and all(isinstance(v,str) for v in items) and {digest(v) for v in items}==public_ids and value in items:
+                      return "verified-scanner-public-api-reference"
+              if line.startswith("preference_key="):
+                  item=ast.literal_eval(line.split("=",1)[1])
+                  if isinstance(item,str) and value==item and digest(item)=="b2efdf3b1aec4e400235bc9ab97bb73e052740e3a0f00657520484cbb572ceb7":
+                      return "verified-scanner-browser-preference-reference"
+              return "unresolved-profile-reference"
+
           def classify(repo,clone,tree,finding,history):
               if finding.get("RuleID")!="generic-api-key":return "unresolved-other-rule"
+              if repo=="pedrodenadai29":return classify_profile_reference(clone,tree,finding,history)
               if repo not in {"sap-joule","treinamento-comercial"}:return "unresolved-other-repository"
               source,kind=source_for(repo,clone,tree,finding,history)
               if source is None:return "unresolved-"+kind
