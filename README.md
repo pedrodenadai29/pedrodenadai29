@@ -26,6 +26,8 @@ I am currently pursuing an MBA in Data Analytics, Artificial Intelligence and Da
 
 ## Project portfolio
 
+[View the visual project portfolio](docs/portfolio-previews.md) — application previews, synthetic demonstrations and documented limitations.
+
 Selected public projects in software development, analytics, industrial engineering and process improvement. Each repository documents its demonstration mode, requirements, limitations and automated checks. Demonstrations use synthetic or authorized content; some repositories contain only a frontend or require separately configured services.
 
 ### Industrial engineering & operations
