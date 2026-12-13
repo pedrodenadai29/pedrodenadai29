@@ -10,11 +10,11 @@ permissions:
 
 jobs:
   publication:
-    name: Segurança da árvore atual e dependências públicas
+    name: Segurança atual, histórico Git e dependências dos projetos próprios
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
-      - name: Auditar cópias públicas atuais (sem histórico)
+      - name: Auditar os 20 repositórios próprios públicos
         run: |
           python3 - <<'PY'
           import collections, concurrent.futures, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.request
@@ -22,7 +22,6 @@ jobs:
           from urllib.parse import urlsplit
           
           OWN = ["controle-qualidade-pintura","dashboard-apontamento-producao","detalhes-dos-produtos","distribuicao-ordens-robos","eficiencia","entrada-fiscal","gestao-de-hub","gestao-de-retrabalho","gestao-de-tempos","guia-de-diagnostico","layout-inteligente-fabrica","melhoria-continua","ncm-auditor","otimizacao-corte-tubos","portal-engenharia","processo-financiamento","sap-joule","solicitacao-de-chapas","treinamento-comercial","pedrodenadai29"]
-          FORKS = ["gods-eye-view","open-higgsfield","project-nomad","ultron-by-sagar-builds"]
           BASE = pathlib.Path(os.environ["RUNNER_TEMP"]) / "portfolio-current"
           BASE.mkdir()
           RULES = BASE / "rules"
@@ -36,7 +35,7 @@ jobs:
           def snapshot(name):
               dest = BASE / name
               clone = BASE / ("clone-" + name)
-              r = cmd(["git", "clone", "--depth", "1", "--single-branch", "--branch", "main", "--no-tags", "https://github.com/pedrodenadai29/" + name + ".git", str(clone)], timeout=150, env={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"})
+              r = cmd(["git", "clone", "--no-single-branch", "--branch", "main", "https://github.com/pedrodenadai29/" + name + ".git", str(clone)], timeout=150, env={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"})
               if r.returncode:
                   raise RuntimeError("clone failed")
               sha = cmd(["git","-C",str(clone),"rev-parse","HEAD"], check=True).stdout.strip()
@@ -47,7 +46,6 @@ jobs:
                   import tarfile
                   with tarfile.open(fileobj=archive) as f:
                       f.extractall(dest,filter="data")
-              shutil.rmtree(clone)
               out = BASE / ("report-" + name)
               out.mkdir()
               r = cmd(["docker","run","--rm","--network","none","--read-only","-v",str(dest)+":/target:ro","-v",str(RULES)+":/rules:ro","-v",str(out)+":/out",IMAGE,"dir","--config","/rules/config.toml","--gitleaks-ignore-path","/rules/empty","--ignore-gitleaks-allow","--redact=100","--no-banner","--log-level","error","--report-format","json","--report-path","/out/result.json","--exit-code","7","--max-target-megabytes","10","--max-archive-depth","1","/target"],timeout=180)
@@ -62,7 +60,7 @@ jobs:
                   label="unresolved"
                   try:
                       raw=str(finding.get("File",""))
-                      rel=raw.removeprefix("/target/").removeprefix("./")
+                      rel=raw.replace("\\","/").removeprefix("./").removeprefix("/target/").removeprefix("target/")
                       source=(dest/rel).resolve()
                       if not source.is_relative_to(dest.resolve()) or not source.is_file():
                           raise ValueError("unavailable source")
@@ -81,11 +79,16 @@ jobs:
                                   salt=base64.b64decode(admin["salt"],validate=True)
                                   expected=base64.b64decode(admin["hash"],validate=True)
                                   calculated=hashlib.pbkdf2_hmac("sha256",b"demo",salt,int(admin["iterations"]),dklen=len(expected))
-                                  if hmac.compare_digest(calculated,expected) and re.fullmatch(r'\s*"(?:hash|salt)"\s*:\s*"[^"]+"\s*,?\s*',line) and (admin["hash"] in line or admin["salt"] in line):
+                                  if (hmac.compare_digest(calculated,expected) and int(finding.get("EndLine",0))==line_no
+                                      and re.fullmatch(r'\s*"(?:hash|salt)"\s*:\s*"[^"]+"\s*,?\s*',line)
+                                      and (admin["hash"] in line or admin["salt"] in line)):
                                       label="verified-public-demo-verifier"
                           if finding.get("RuleID")=="generic-api-key" and name=="sap-joule" and rel=="index.html":
                               match=re.match(r'\s*\{key:"(area|servico|categoria)",label:',line)
-                              if match and "const FILTER_DEFS" in source_text and "actF = {area:[],servico:[],categoria:[]}" in source_text:
+                              start=int(finding.get("StartColumn",0))
+                              end=int(finding.get("EndColumn",0))
+                              if (match and "const FILTER_DEFS" in source_text and "actF = {area:[],servico:[],categoria:[]}" in source_text
+                                  and int(finding.get("EndLine",0))==line_no and 0<start<=match.start(1)+1<=end<=match.end(1)+1):
                                   label="verified-ui-filter-key"
                       else:
                           label="unresolved-nontext"
@@ -95,13 +98,31 @@ jobs:
               print("SECRET_TRIAGE",json.dumps({"repo":name,"dispositions":dict(dispositions)},ensure_ascii=False),flush=True)
               # Report only rule names/counts, never matched text, secret values or source locations.
               print("SECRET_SCAN",json.dumps({"repo":name,"sha":sha,"candidates":len(findings),"rules":counts},ensure_ascii=False),flush=True)
+              unresolved=sum(v for k,v in dispositions.items() if not k.startswith("verified-"))
+              # Scan reachable Git history independently. Historical findings are never exempted based on the current tree.
+              history_out=BASE / ("history-" + name)
+              history_out.mkdir()
+              history=cmd(["docker","run","--rm","--network","none","--read-only","-e","GIT_CONFIG_COUNT=1","-e","GIT_CONFIG_KEY_0=safe.directory","-e","GIT_CONFIG_VALUE_0=/repo","-v",str(clone)+":/repo:ro","-v",str(RULES)+":/rules:ro","-v",str(history_out)+":/out",IMAGE,"git","--log-opts=--all -m","--config","/rules/config.toml","--gitleaks-ignore-path","/rules/empty","--ignore-gitleaks-allow","--redact=100","--no-banner","--log-level","error","--report-format","json","--report-path","/out/result.json","--exit-code","7","--max-target-megabytes","10","--max-archive-depth","1","/repo"],timeout=360)
+              history_report=history_out / "result.json"
+              if history.returncode not in (0,7) or not history_report.is_file():
+                  history_count=None
+                  print("HISTORY_SCAN_ERROR",json.dumps({"repo":name,"exit":history.returncode}),flush=True)
+              else:
+                  history_findings=json.loads(history_report.read_text())
+                  history_count=len(history_findings)
+                  print("HISTORY_SCAN",json.dumps({"repo":name,"sha":sha,"commits":int(cmd(["git","-C",str(clone),"rev-list","--all","--count"],check=True).stdout.strip()),"candidates":history_count,"rules":dict(collections.Counter(x.get("RuleID","unknown") for x in history_findings))}),flush=True)
+              print("CURRENT_DISPOSITION",json.dumps({"repo":name,"raw":len(findings),"verified":len(findings)-unresolved,"unresolved":unresolved}),flush=True)
               shutil.rmtree(out)
-              return name,sha,dest,len(findings),counts
+              shutil.rmtree(history_out)
+              shutil.rmtree(clone)
+              return name,sha,dest,unresolved,{"raw":len(findings),"history":history_count,"rules":counts}
           
           states = {}
+          findings_by_repo = {}
           errors = []
+          dependency_blockers = []
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-              futures = {ex.submit(snapshot,n):n for n in OWN+FORKS}
+              futures = {ex.submit(snapshot,n):n for n in OWN}
               for future in concurrent.futures.as_completed(futures):
                   n = futures[future]
                   try:
@@ -110,6 +131,9 @@ jobs:
                       if count is None:
                           errors.append(name)
                           print("SECRET_SCAN_ERROR",json.dumps({"repo":name,"detail":detail}),flush=True)
+                      else:
+                          findings_by_repo[name]=detail
+                          if detail.get("history") is None:errors.append(name+" history")
                   except Exception as exc:
                       errors.append(n)
                       print("SECRET_SCAN_ERROR",json.dumps({"repo":n,"type":type(exc).__name__}),flush=True)
@@ -181,7 +205,10 @@ jobs:
                       resolved=[]
                       if p=="xlsx" and v=="0.20.3" and source_hosts[(p,v)]=={"cdn.sheetjs.com"}:
                           resolved=sorted(set(ids)&{"GHSA-4r6h-8v6p-xvw6","GHSA-5pgg-2g8v-p4x9"})
-                      print("CDN_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(inventory[(p,v)]),"advisories":ids,"not_applicable_official_cdn":resolved,"remaining":[x for x in ids if x not in resolved],"partial":bool(row.get("next_page_token"))},ensure_ascii=False),flush=True)
+                      remaining=[x for x in ids if x not in resolved]
+                      if remaining:dependency_blockers.append(p+"@"+v)
+                      if row.get("next_page_token"):errors.append("partial CDN OSV "+p)
+                      print("CDN_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(inventory[(p,v)]),"advisories":ids,"not_applicable_official_cdn":resolved,"remaining":remaining,"partial":bool(row.get("next_page_token"))},ensure_ascii=False),flush=True)
               except Exception as exc:
                   print("CDN_AUDIT_ERROR",type(exc).__name__,flush=True)
                   errors.append("OSV")
@@ -219,17 +246,19 @@ jobs:
                       if ids:affected.add(entry);advisories.update(ids)
               return {"packages":len(entries),"affected_versions":len(affected),"advisories":len(advisories)}
 
-          # npm/pnpm audits in forks, using existing lockfiles. No package lifecycle scripts.
-          for name in FORKS:
+          # Audit existing lockfiles in own repositories only; no lifecycle scripts.
+          for name in OWN:
               if name not in states:continue
               _,root,_=states[name]
               locks=sorted(root.rglob("package-lock.json"))+sorted(root.rglob("pnpm-lock.yaml"))
+              locks=[p for p in locks if not any(x in {"node_modules","vendor","libs",".git"} for x in p.relative_to(root).parts)]
               for lock in locks:
                   if not (lock.parent/"package.json").is_file():continue
                   try:
                       if lock.name=="pnpm-lock.yaml":
                           result=audit_pnpm(lock)
-                          print("FORK_PNPM_OSV",json.dumps({"repo":name,**result},ensure_ascii=False),flush=True)
+                          print("OWN_PNPM_OSV",json.dumps({"repo":name,**result},ensure_ascii=False),flush=True)
+                          if result["advisories"]:dependency_blockers.append(name+" pnpm")
                           continue
                       args=["npm","audit","--package-lock-only","--ignore-scripts","--json","--registry=https://registry.npmjs.org/"]
                       r=cmd(args,cwd=lock.parent,timeout=150,env={**os.environ,"npm_config_ignore_scripts":"true","npm_config_registry":"https://registry.npmjs.org/","CI":"true"})
@@ -237,11 +266,54 @@ jobs:
                       meta=d.get("metadata",{}).get("vulnerabilities")
                       if not isinstance(meta,dict):
                           raise ValueError("no audit counts")
-                      print("FORK_AUDIT",json.dumps({"repo":name,"lock":str(lock.relative_to(root)),"counts":meta,"exit":r.returncode},ensure_ascii=False),flush=True)
+                      print("OWN_NPM_AUDIT",json.dumps({"repo":name,"counts":meta,"exit":r.returncode},ensure_ascii=False),flush=True)
+                      if meta.get("total",0):dependency_blockers.append(name+" npm")
                   except Exception as exc:
-                      print("FORK_AUDIT_ERROR",json.dumps({"repo":name,"lock":str(lock.relative_to(root)),"type":type(exc).__name__}),flush=True)
+                      print("OWN_DEPENDENCY_ERROR",json.dumps({"repo":name,"type":type(exc).__name__}),flush=True)
                       errors.append(name+" dependency audit")
-          print("AUDIT_SUMMARY",json.dumps({"repos_scanned":sum(x[2] is not None for x in states.values()),"expected":len(OWN+FORKS),"candidate_total":sum(x[2] or 0 for x in states.values()),"errors":errors,"exact_cdn_versions":len(keys),"floating_cdn_versions":len(floating)}),flush=True)
-          if errors:raise SystemExit(2)
-          if any((v[2] or 0)>0 for v in states.values()):raise SystemExit(3)
+          # Check exact pinned Python dependencies against OSV without installing or running application code.
+          py_inventory=collections.defaultdict(set)
+          py_floating=collections.defaultdict(int)
+          for name in OWN:
+              if name not in states:continue
+              _,root,_=states[name]
+              readme=root/"README.md"
+              try:
+                  body=readme.read_text(encoding="utf-8-sig")
+                  images=re.findall(r'!\[[^\]]*\]\((docs/[^)\s]+)\)',body)
+                  print("README_CHECK",json.dumps({"repo":name,"present":True,"local_preview_links":len(images),"missing_preview_links":sum(not (root/p).is_file() for p in images)}),flush=True)
+                  if any(not (root/p).is_file() for p in images):errors.append(name+" missing preview")
+              except (OSError,UnicodeError):
+                  errors.append(name+" README")
+              for path in root.rglob("requirements*.txt"):
+                  if any(x in {"vendor","libs","node_modules",".git","venv",".venv"} for x in path.relative_to(root).parts):continue
+                  try:
+                      for line in path.read_text(encoding="utf-8-sig").splitlines():
+                          line=line.split("#",1)[0].strip()
+                          if not line:continue
+                          m=re.fullmatch(r"([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?\s*==\s*([A-Za-z0-9_.+!-]+)(?:\s*;.*)?",line)
+                          if m:py_inventory[m.groups()].add(name)
+                          else:py_floating[name]+=1
+                  except (OSError,UnicodeError):errors.append(name+" Python dependency file")
+          py_keys=sorted(py_inventory)
+          for start in range(0,len(py_keys),100):
+              batch=py_keys[start:start+100]
+              try:
+                  payload={"queries":[{"package":{"ecosystem":"PyPI","name":p},"version":v} for p,v in batch]}
+                  req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+                  with urllib.request.urlopen(req,timeout=60) as res:results=json.load(res).get("results",[])
+                  if len(results)!=len(batch) or any(row.get("next_page_token") for row in results):raise ValueError("partial OSV result")
+                  for (p,v),row in zip(batch,results):
+                      ids=[x["id"] for x in row.get("vulns",[])]
+                      print("PYPI_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(py_inventory[(p,v)]),"advisories":ids}),flush=True)
+                      if ids:dependency_blockers.append(p+"@"+v)
+              except Exception as exc:
+                  errors.append("PyPI OSV "+type(exc).__name__)
+          for name,count in sorted(py_floating.items()):
+              print("PYPI_UNPINNED",json.dumps({"repo":name,"entries":count}),flush=True)
+          summary={"repos_scanned":sum(x[2] is not None for x in states.values()),"expected":len(OWN),"candidate_total":sum(d["raw"] for d in findings_by_repo.values()),"unresolved_current":sum(x[2] or 0 for x in states.values()),"history_scanned":sum(d["history"] is not None for d in findings_by_repo.values()),"history_candidates":sum(d["history"] or 0 for d in findings_by_repo.values()),"errors":errors,"exact_cdn_versions":len(keys),"floating_cdn_versions":len(floating),"exact_python_versions":len(py_keys),"unpinned_python_entries":sum(py_floating.values()),"dependency_blockers":sorted(set(dependency_blockers)),"coverage":"reachable refs and Git patches; excludes inaccessible objects, binaries not recognized by scanner, files over 10 MB and nested archives beyond depth 1"}
+          print("AUDIT_SUMMARY",json.dumps(summary),flush=True)
+          if errors or summary["repos_scanned"]!=len(OWN) or summary["history_scanned"]!=len(OWN):raise SystemExit(2)
+          if summary["unresolved_current"] or summary["history_candidates"]:raise SystemExit(3)
+          if dependency_blockers or floating or py_floating:raise SystemExit(4)
           PY
