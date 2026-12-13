@@ -1,0 +1,93 @@
+name: Inventário não invasivo do histórico público
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/portfolio-history-review.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Inventariar tipos de arquivos históricos sem divulgar nomes nem conteúdo
+        run: |
+          python3 - <<'PY'
+          import collections, concurrent.futures, json, os, pathlib, re, subprocess, tempfile
+
+          OWNER="pedrodenadai29"
+          OWN=("controle-qualidade-pintura","dashboard-apontamento-producao","detalhes-dos-produtos","distribuicao-ordens-robos","eficiencia","entrada-fiscal","gestao-de-hub","gestao-de-retrabalho","gestao-de-tempos","guia-de-diagnostico","layout-inteligente-fabrica","melhoria-continua","ncm-auditor","otimizacao-corte-tubos","portal-engenharia","processo-financiamento","sap-joule","solicitacao-de-chapas","treinamento-comercial","pedrodenadai29")
+          ENV={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"}
+          def git(root,args,timeout=150):
+              r=subprocess.run(["git","-C",str(root)]+args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=ENV,timeout=timeout)
+              if r.returncode:raise RuntimeError("git command failed")
+              return r.stdout
+          def tree(root,ref):
+              rows={}
+              for item in git(root,["ls-tree","-r","-z",ref]).split(b"\0"):
+                  if not item:continue
+                  head,path=item.split(b"\t",1)
+                  mode,kind,oid=head.split(b" ")
+                  if kind==b"blob":rows[path.decode("utf-8","surrogateescape")]=oid.decode("ascii")
+              return rows
+          def category(path):
+              p=path.lower().replace("\\","/")
+              parts=p.split("/")
+              name=parts[-1]
+              ext=pathlib.PurePosixPath(name).suffix
+              if any(x in {"node_modules","vendor","third_party","third-party","libs","venv",".venv","staticfiles"} for x in parts):return "vendored"
+              if ext in {".xlsx",".xls",".xlsm",".xlsb",".ods",".csv",".tsv",".parquet",".feather",".sav"}:return "structured_data"
+              if ext in {".pdf",".doc",".docx",".ppt",".pptx",".odt",".odp",".rtf"}:return "office_documents"
+              if ext in {".sqlite",".sqlite3",".db",".mdb",".accdb",".bak",".dump",".sqlitedb",".db3"}:return "database_backup"
+              if ext in {".zip",".7z",".rar",".tar",".gz",".bz2",".xz",".tgz"}:return "archives"
+              if ext in {".log",".out",".trace"}:return "logs"
+              if name==".env" or (name.startswith(".env.") and not name.endswith((".example",".sample",".template"))) or ext in {".pem",".key",".pfx",".p12",".jks"}:return "sensitive_config_types"
+              if ext in {".mp4",".mkv",".avi",".mov",".webm",".mp3",".wav",".m4a"}:return "media"
+              if ext in {".png",".jpg",".jpeg",".gif",".bmp",".tif",".tiff",".webp",".svg",".ico"}:return "images"
+              if ext in {".txt",".json",".xml",".yaml",".yml",".toml",".ini",".cfg",".dat",".sql"}:
+                  if name in {"package-lock.json","pnpm-lock.yaml","package.json","tsconfig.json","composer.lock","composer.json","manifest.json","requirements.txt"} or name.startswith("requirements") or "example" in name or "sample" in name or "demo" in name or "synthetic" in name:return "declared_example_or_manifest"
+                  if ext in {".txt",".dat",".json",".xml"}:return "text_data_or_config"
+                  return "other_config"
+              return "other"
+          GROUPS={"structured_data","office_documents","database_backup","archives","logs","sensitive_config_types","media","images","text_data_or_config"}
+          def inspect(name,base):
+              root=base/name
+              git(base,["clone","--no-single-branch","--branch","main","--no-checkout","https://github.com/"+OWNER+"/"+name+".git",str(root)],timeout=200)
+              sha=git(root,["rev-parse","HEAD"]).decode().strip()
+              current=tree(root,"HEAD")
+              all_trees=set(git(root,["log","--all","--format=%T"]).decode().split())
+              historical=collections.defaultdict(set)
+              for ref in sorted(all_trees):
+                  for path,oid in tree(root,ref).items():historical[path].add(oid)
+              current_counts=collections.Counter(category(p) for p in current)
+              deleted=collections.Counter()
+              changed=collections.Counter()
+              historical_only_blobs=collections.defaultdict(set)
+              current_oids=set(current.values())
+              for path,oids in historical.items():
+                  group=category(path)
+                  if group not in GROUPS:continue
+                  if path not in current:deleted[group]+=1
+                  elif any(x!=current[path] for x in oids):changed[group]+=1
+                  historical_only_blobs[group].update(oids-current_oids)
+              return {"repo":name,"sha":sha,"commits":int(git(root,["rev-list","--all","--count"]).decode().strip()),"trees":len(all_trees),"current_files":len(current),"current_categories":dict(sorted((k,v) for k,v in current_counts.items() if k in GROUPS)),"historical_paths_absent_now":dict(sorted(deleted.items())),"paths_with_prior_versions":dict(sorted(changed.items())),"historical_only_unique_objects_by_category":{k:len(v) for k,v in sorted(historical_only_blobs.items()) if v},"assessment":"inventory-only; no classification of content as corporate or personal"}
+          results=[]
+          errors=[]
+          with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as work:
+              base=pathlib.Path(work)
+              with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+                  future={ex.submit(inspect,name,base):name for name in OWN}
+                  for f in concurrent.futures.as_completed(future):
+                      name=future[f]
+                      try:
+                          row=f.result();results.append(row)
+                          print("HISTORY_INVENTORY",json.dumps(row,ensure_ascii=False),flush=True)
+                      except Exception as exc:
+                          errors.append(name)
+                          print("INVENTORY_ERROR",json.dumps({"repo":name,"type":type(exc).__name__}),flush=True)
+          print("INVENTORY_SUMMARY",json.dumps({"expected":len(OWN),"completed":len(results),"commits_sum":sum(r["commits"] for r in results),"errors":errors,"repos_with_historical_only_objects":sum(bool(r["historical_only_unique_objects_by_category"]) for r in results),"coverage":"reachable local Git refs; path and blob metadata only; no raw files, paths, values or binary contents published"},ensure_ascii=False),flush=True)
+          if errors or len(results)!=len(OWN):raise SystemExit(2)
+          PY
