@@ -37,7 +37,10 @@ jobs:
               base=pathlib.Path(directory);root=base/"source";data=base/"synthetic";data.mkdir();out=base/"output";out.mkdir()
               def run(args,**kw):
                   return subprocess.run(args,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=180,**kw)
-              run(["git","clone","--depth","1","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)])
+              # Use the reviewed immutable snapshot, not the moving documentation head.
+              run(["git","clone","--depth","1","--no-checkout","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)])
+              run(["git","-C",str(root),"fetch","--depth","1","--no-tags","origin",sha])
+              run(["git","-C",str(root),"checkout","--detach",sha])
               actual=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
               if actual!=sha:raise RuntimeError("snapshot changed")
               run([sys.executable,"-m","venv",str(base/"venv")])
