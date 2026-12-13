@@ -1,0 +1,298 @@
+name: Revisão do portfólio público
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/portfolio-audit.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  publication:
+    name: Segurança da árvore atual e dependências públicas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Auditar cópias públicas atuais (sem histórico)
+        run: |
+          python3 - <<'PY'
+          import collections, concurrent.futures, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.request
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit
+          
+          OWN = ["controle-qualidade-pintura","dashboard-apontamento-producao","detalhes-dos-produtos","distribuicao-ordens-robos","eficiencia","entrada-fiscal","gestao-de-hub","gestao-de-retrabalho","gestao-de-tempos","guia-de-diagnostico","layout-inteligente-fabrica","melhoria-continua","ncm-auditor","otimizacao-corte-tubos","portal-engenharia","processo-financiamento","sap-joule","solicitacao-de-chapas","treinamento-comercial","pedrodenadai29"]
+          FORKS = ["gods-eye-view","open-higgsfield","project-nomad","ultron-by-sagar-builds"]
+          BASE = pathlib.Path(os.environ["RUNNER_TEMP"]) / "portfolio-current"
+          BASE.mkdir()
+          RULES = BASE / "rules"
+          RULES.mkdir()
+          (RULES / "config.toml").write_text("[extend]\nuseDefault = true\n")
+          (RULES / "empty").write_text("")
+          IMAGE = "ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+          subprocess.run(["docker", "pull", IMAGE], check=True, stdout=subprocess.DEVNULL)
+          def cmd(args, **kw):
+              return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw)
+          def snapshot(name):
+              dest = BASE / name
+              clone = BASE / ("clone-" + name)
+              r = cmd(["git", "clone", "--depth", "1", "--single-branch", "--branch", "main", "--no-tags", "https://github.com/pedrodenadai29/" + name + ".git", str(clone)], timeout=150, env={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"})
+              if r.returncode:
+                  raise RuntimeError("clone failed")
+              sha = cmd(["git","-C",str(clone),"rev-parse","HEAD"], check=True).stdout.strip()
+              dest.mkdir()
+              with tempfile.TemporaryFile() as archive:
+                  subprocess.run(["git","-C",str(clone),"archive","HEAD"],stdout=archive,stderr=subprocess.DEVNULL,check=True)
+                  archive.seek(0)
+                  import tarfile
+                  with tarfile.open(fileobj=archive) as f:
+                      f.extractall(dest,filter="data")
+              shutil.rmtree(clone)
+              out = BASE / ("report-" + name)
+              out.mkdir()
+              r = cmd(["docker","run","--rm","--network","none","--read-only","-v",str(dest)+":/target:ro","-v",str(RULES)+":/rules:ro","-v",str(out)+":/out",IMAGE,"dir","--config","/rules/config.toml","--gitleaks-ignore-path","/rules/empty","--ignore-gitleaks-allow","--redact=100","--no-banner","--log-level","error","--report-format","json","--report-path","/out/result.json","--exit-code","7","--max-target-megabytes","10","--max-archive-depth","1","/target"],timeout=180)
+              if r.returncode not in (0,7):
+                  return name, sha, dest, None, {"scanner_error": r.returncode}
+              report = out / "result.json"
+              findings = json.loads(report.read_text()) if report.exists() else []
+              counts = dict(collections.Counter(x.get("RuleID","unknown") for x in findings))
+              # Report only rule names/counts, never matched text, secret values or source locations.
+              print("SECRET_SCAN",json.dumps({"repo":name,"sha":sha,"candidates":len(findings),"rules":counts},ensure_ascii=False),flush=True)
+              shutil.rmtree(out)
+              return name,sha,dest,len(findings),counts
+          
+          states = {}
+          errors = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+              futures = {ex.submit(snapshot,n):n for n in OWN+FORKS}
+              for future in concurrent.futures.as_completed(futures):
+                  n = futures[future]
+                  try:
+                      name,sha,dest,count,detail = future.result()
+                      states[name] = (sha,dest,count)
+                      if count is None:
+                          errors.append(name)
+                          print("SECRET_SCAN_ERROR",json.dumps({"repo":name,"detail":detail}),flush=True)
+                  except Exception as exc:
+                      errors.append(n)
+                      print("SECRET_SCAN_ERROR",json.dumps({"repo":n,"type":type(exc).__name__}),flush=True)
+          
+          # Collect npm package names and exact versions from public script URLs only.
+          class Refs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.urls = []
+              def handle_starttag(self,tag,attrs):
+                  if tag=="script":
+                      v=dict(attrs).get("src")
+                      if v:self.urls.append(v)
+          
+          def identify(url):
+              u=urlsplit(url if not url.startswith("//") else "https:"+url)
+              p=u.path
+              if u.hostname in ("cdn.jsdelivr.net","unpkg.com"):
+                  if u.hostname=="cdn.jsdelivr.net":
+                      if not p.startswith("/npm/"):return None
+                      p=p[5:]
+                  else:p=p.lstrip("/")
+                  m=re.match(r"^((?:@[\w.-]+/)?[\w.-]+)(?:@([^/]+))?(?:/|$)",p)
+                  if m:return m[1],m[2] or "unversioned"
+              if u.hostname=="cdnjs.cloudflare.com":
+                  m=re.match(r"^/ajax/libs/([\w.-]+)/([^/]+)/",p)
+                  if m:
+                      names={"Chart.js":"chart.js","chart.js":"chart.js","font-awesome":"@fortawesome/fontawesome-free","jquery":"jquery","jspdf":"jspdf","pdf.js":"pdfjs-dist","popper.js":"popper.js","xlsx":"xlsx"}
+                      return names.get(m[1],m[1]),m[2]
+              if u.hostname=="cdn.sheetjs.com":
+                  m=re.match(r"^/xlsx-([^/]+)/",p)
+                  if m:return "xlsx",m[1]
+              return None
+          
+          inventory=collections.defaultdict(set)
+          floating=collections.defaultdict(set)
+          for name in OWN:
+              if name not in states:continue
+              _,root,_=states[name]
+              for path in root.rglob("*.html"):
+                  if path.stat().st_size>4_000_000:continue
+                  if any(x in {"vendor","node_modules","staticfiles","libs"} for x in path.relative_to(root).parts):continue
+                  try:
+                      p=Refs()
+                      p.feed(path.read_text(encoding="utf-8-sig"))
+                      for raw in p.urls:
+                          found=identify(raw)
+                          if not found:continue
+                          package,version=found
+                          if re.fullmatch(r"\d+\.\d+\.\d+(?:-[\w.-]+)?",version):
+                              inventory[(package,version)].add(name)
+                          else:floating[(package,version)].add(name)
+                  except (OSError,UnicodeError,ValueError):
+                      pass
+          keys=sorted(inventory)
+          if keys:
+              try:
+                  query={"queries":[{"package":{"ecosystem":"npm","name":p},"version":v} for p,v in keys]}
+                  req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps(query).encode(),headers={"Content-Type":"application/json"},method="POST")
+                  with urllib.request.urlopen(req,timeout=60) as res: response=json.load(res)
+                  results=response.get("results",[])
+                  if len(results)!=len(keys):raise ValueError("response count")
+                  for (p,v),row in zip(keys,results):
+                      ids=[x["id"] for x in row.get("vulns",[])]
+                      print("CDN_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(inventory[(p,v)]),"advisories":ids,"partial":bool(row.get("next_page_token"))},ensure_ascii=False),flush=True)
+              except Exception as exc:
+                  print("CDN_AUDIT_ERROR",type(exc).__name__,flush=True)
+                  errors.append("OSV")
+          for (p,v),names in sorted(floating.items()):
+              print("CDN_FLOATING",json.dumps({"package":p,"version":v,"repos":sorted(names)},ensure_ascii=False),flush=True)
+          
+          # npm/pnpm audits in forks, using existing lockfiles. No package lifecycle scripts.
+          for name in FORKS:
+              if name not in states:continue
+              _,root,_=states[name]
+              locks=sorted(root.rglob("package-lock.json"))+sorted(root.rglob("pnpm-lock.yaml"))
+              for lock in locks:
+                  if not (lock.parent/"package.json").is_file():continue
+                  try:
+                      args=["npm","audit","--package-lock-only","--ignore-scripts","--json","--registry=https://registry.npmjs.org/"] if lock.name=="package-lock.json" else ["npx","--yes","--package=pnpm@9.15.9","pnpm","audit","--json","--registry=https://registry.npmjs.org/"]
+                      r=cmd(args,cwd=lock.parent,timeout=150,env={**os.environ,"npm_config_ignore_scripts":"true","npm_config_registry":"https://registry.npmjs.org/","CI":"true"})
+                      d=json.loads(r.stdout)
+                      meta=d.get("metadata",{}).get("vulnerabilities")
+                      if not isinstance(meta,dict):
+                          raise ValueError("no audit counts")
+                      print("FORK_AUDIT",json.dumps({"repo":name,"lock":str(lock.relative_to(root)),"counts":meta,"exit":r.returncode},ensure_ascii=False),flush=True)
+                  except Exception as exc:
+                      print("FORK_AUDIT_ERROR",json.dumps({"repo":name,"lock":str(lock.relative_to(root)),"type":type(exc).__name__}),flush=True)
+                      errors.append(name+" dependency audit")
+          print("AUDIT_SUMMARY",json.dumps({"repos_scanned":sum(x[2] is not None for x in states.values()),"expected":len(OWN+FORKS),"candidate_total":sum(x[2] or 0 for x in states.values()),"errors":errors,"exact_cdn_versions":len(keys),"floating_cdn_versions":len(floating)}),flush=True)
+          if errors:raise SystemExit(2)
+          if any((v[2] or 0)>0 for v in states.values()):raise SystemExit(3)
+          PY
+  previews:
+    name: Prévia real (${{ matrix.repo }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        repo: ['guia-de-diagnostico', 'sap-joule', 'gestao-de-hub', 'portal-engenharia', 'treinamento-comercial', 'gestao-de-retrabalho', 'eficiencia', 'entrada-fiscal', 'processo-financiamento', 'dashboard-apontamento-producao', 'layout-inteligente-fabrica']
+    env:
+      PORTFOLIO_REPO: ${{ matrix.repo }}
+    steps:
+      - name: Preparar ferramentas de captura isolada
+        run: python3 -m pip install playwright==1.56.0 pillow
+      - name: Capturar aplicação local ou gráfico gerado
+        run: |
+          python3 - <<'PY'
+          import base64, functools, http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+          from urllib.parse import urlsplit
+          from PIL import Image, ImageOps
+          from playwright.sync_api import sync_playwright
+          
+          name=os.environ["PORTFOLIO_REPO"]
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"source"
+          subprocess.run(["git","clone","--depth","1","--single-branch","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          sha=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
+          shutil.rmtree(root/".git")
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"preview.jpg"
+          proc=None
+          try:
+              if name=="layout-inteligente-fabrica":
+                  subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
+                  subprocess.run([sys.executable,"layout-inteligente.py"],cwd=root,env={**os.environ,"MPLBACKEND":"Agg"},check=True,timeout=120,stdout=subprocess.DEVNULL)
+                  before=Image.open(root/"layout-inicial.png").convert("RGB")
+                  after=Image.open(root/"layout-otimizado.png").convert("RGB")
+                  thumbs=[]
+                  for im in (before,after):
+                      im.thumbnail((760,660))
+                      thumbs.append(im)
+                  canvas=Image.new("RGB",(1544, max(im.height for im in thumbs)+24),"white")
+                  for i,im in enumerate(thumbs):
+                      canvas.paste(im,(8+i*768+(760-im.width)//2,12))
+                  canvas.save(out,"JPEG",quality=84,optimize=True)
+                  mode="generated-layout-comparison"
+              else:
+                  if name=="dashboard-apontamento-producao":
+                      subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
+                      import pandas as pd
+                      rows=[["SETOR MONTAGEM DE BASE","DEMO-001","DEMO-002","DEMO-003"],["SETOR DE PINTURA","DEMO-004","DEMO-005"],["SETOR ACABAMENTO FINAL","DEMO-006"],["SETOR DE EXPEDIÇÃO","DEMO-007"],["PRODUTO LIBERADO","DEMO-008","DEMO-009"]]
+                      book=pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic.xlsx"
+                      pd.DataFrame(rows).to_excel(book,index=False,header=False)
+                      proc=subprocess.Popen([sys.executable,"APONTAMENTO-DE-PRODUTOS.py"],cwd=root,env={**os.environ,"APONTAMENTO_ARQUIVO_INICIAL":str(book),"APONTAMENTO_DIRETORIO":str(pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic-output"),"APONTAMENTO_DEBUG":"0"},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                      url="http://127.0.0.1:8050/"
+                      mode="synthetic-dashboard"
+                  else:
+                      if name=="processo-financiamento":
+                          (root/"config.js").write_text('window.FINAFLOW_CONFIG = {credentials: {usuario: "demo", senha: "portfolio-demo-only"}};',encoding="utf-8")
+                      if name=="entrada-fiscal":
+                          config=(root/"config.example.js").read_text(encoding="utf-8")
+                          import re
+                          config=re.sub(r'password:\s*""','password: "portfolio-demo-only"',config)
+                          (root/"config.js").write_text(config,encoding="utf-8")
+                      if name=="eficiencia":
+                          (root/"config.js").write_text('window.FACCHINI_EFICIENCIA_CONFIG = {editAccessPassword: "portfolio-demo-only"};',encoding="utf-8")
+                      class Quiet(http.server.SimpleHTTPRequestHandler):
+                          def log_message(self,*args):pass
+                      srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(root)))
+                      threading.Thread(target=srv.serve_forever,daemon=True).start()
+                      url="http://127.0.0.1:"+str(srv.server_port)+("/treinamento.html" if name=="treinamento-comercial" else "/index.html")
+                      mode="local-initial-interface"
+                  for _ in range(60):
+                      try:
+                          with urllib.request.urlopen(url,timeout=1) as r:
+                              if r.status==200:break
+                      except Exception:time.sleep(1)
+                  else:raise RuntimeError("local server did not start")
+                  allowed={"127.0.0.1","localhost","cdn.jsdelivr.net","cdnjs.cloudflare.com","unpkg.com","fonts.googleapis.com","fonts.gstatic.com","cdn.sheetjs.com","code.jquery.com","cdn.plot.ly","cdn.tailwindcss.com","stackpath.bootstrapcdn.com","maxcdn.bootstrapcdn.com","use.fontawesome.com","kit.fontawesome.com","cdn.datatables.net"}
+                  with sync_playwright() as pw:
+                      chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+                      if not chrome:raise RuntimeError("Chrome not installed")
+                      browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--disable-background-networking","--disable-dev-shm-usage","--no-sandbox"])
+                      context=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False)
+                      def restrict(route):
+                          parsed=urlsplit(route.request.url)
+                          if parsed.scheme in ("data","blob") or (parsed.scheme in ("http","https") and parsed.hostname in allowed):
+                              route.continue_()
+                          else:route.abort()
+                      context.route("**/*",restrict)
+                      page=context.new_page()
+                      response=page.goto(url,wait_until="domcontentloaded",timeout=45000)
+                      if not response or not response.ok:raise RuntimeError("local page did not load")
+                      page.wait_for_timeout(1400)
+                      try:page.evaluate("Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2000))])")
+                      except Exception:pass
+                      # Use only the normal UI, never alter auth state or retrieve real records.
+                      if name=="processo-financiamento":
+                          try:
+                              password=page.locator('input[type="password"]:visible').first
+                              if password.count():
+                                  user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
+                                  user.fill("demo")
+                                  password.fill("portfolio-demo-only")
+                                  button=page.get_by_role("button",name="Entrar",exact=False).first
+                                  button.click(timeout=2000)
+                                  page.wait_for_timeout(700)
+                                  mode="local-demo-session"
+                          except Exception:pass
+                      if name=="dashboard-apontamento-producao":
+                          page.get_by_text("DEMO-001",exact=True).first.wait_for(timeout=30000)
+                      visible=page.locator("body").inner_text(timeout=10000)
+                      if len(visible.strip())<25:raise RuntimeError("blank preview")
+                      page.screenshot(path=str(out),type="jpeg",quality=82,animations="disabled")
+                      browser.close()
+              with Image.open(out) as original:
+                  img=original.convert("RGB")
+                  img.thumbnail((1440,900))
+                  img.save(out,"JPEG",quality=76,optimize=True)
+              raw=out.read_bytes()
+              if len(raw)>220000:raise RuntimeError("preview too large")
+              print("PREVIEW_INFO "+json.dumps({"repo":name,"sha":sha,"mode":mode,"size":len(raw)}),flush=True)
+              encoded=base64.b64encode(raw).decode()
+              for i in range(0,len(encoded),3000):
+                  print("PREVIEW_B64 "+encoded[i:i+3000],flush=True)
+              print("PREVIEW_END",flush=True)
+          finally:
+              if proc:
+                  proc.terminate()
+                  try:proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired:proc.kill()
+          PY
