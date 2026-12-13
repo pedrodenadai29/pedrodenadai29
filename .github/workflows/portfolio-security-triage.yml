@@ -62,8 +62,22 @@ jobs:
                       if re.match(r'\{key:"(?:area|servico|categoria)",label:',line) and line in definitions.group(1) and secret in allowed:
                           return "verified-ui-filter-literal"
                   # Public literal content is not presumed safe just because the app is static.
+                  # Exact technical API identifiers observed in public documentation, not credentials.
+                  documented_api_names=set(["API_PURCHASEORDER_2.","API_PURCHASEORDER_2","API_SUPPLIERQUOTATION_2"])
+                  if first==last and secret in documented_api_names:
+                      description_line=lines[first-1]
+                      if re.match(r'^\s*descricao:\s*"',description_line) and re.search(r'\bAPIs?:\s*'+re.escape(secret)+r'(?=[\s,;."()])',description_line):
+                          return "verified-public-api-documentation"
                   return "unresolved-sap-content"
               if repo=="treinamento-comercial" and first==last:
+                  # Exact namespace of the browser's public theme/playback preferences.
+                  preference_key="guia-comercial-preferencias-v1"
+                  if (secret==preference_key
+                      and re.fullmatch(r"\s*const PREF_KEY\s*=\s*['\"]"+re.escape(preference_key)+r"['\"];\s*",lines[first-1])
+                      and "const preferences={theme:" in source
+                      and "localStorage.getItem(PREF_KEY)" in source
+                      and "localStorage.setItem(PREF_KEY,JSON.stringify(preferences))" in source):
+                      return "verified-browser-preference-namespace"
                   for script in re.findall(r"<script\b[^>]*>(.*?)</script>",source,re.S|re.I):
                       try:
                           admin=json.loads(script).get("security",{}).get("admin",{})
