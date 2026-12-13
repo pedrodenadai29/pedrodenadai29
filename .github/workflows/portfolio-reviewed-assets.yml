@@ -1,0 +1,40 @@
+name: Transferência de imagem sintética revisada
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/portfolio-reviewed-assets.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  transfer:
+    if: github.repository == 'pedrodenadai29/pedrodenadai29'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verificar somente a imagem revisada de distribuição de ordens
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, io, json, os, urllib.request, zipfile
+          req=urllib.request.Request("https://api.github.com/repos/pedrodenadai29/pedrodenadai29/actions/artifacts/16689817888/zip",headers={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"})
+          req.add_unredirected_header("Authorization","Bearer "+os.environ["GH_TOKEN"])
+          with urllib.request.urlopen(req,timeout=30) as response:
+              raw=response.read(2_000_001)
+          if len(raw)>2_000_000:raise RuntimeError("archive size")
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              if set(z.namelist())!={"preview.jpg","preview-metadata.json"}:raise RuntimeError("unexpected entries")
+              if z.getinfo("preview.jpg").file_size!=58801 or z.getinfo("preview-metadata.json").file_size>4096:raise RuntimeError("entry size")
+              image=z.read("preview.jpg")
+              meta=json.loads(z.read("preview-metadata.json"))
+          if meta.get("repo")!="distribuicao-ordens-robos" or meta.get("sha")!="6b2e1856bd64cd519726b8d711b51d7171712a33" or meta.get("mode")!="synthetic-robot-utilization-chart" or meta.get("size")!=58801:raise RuntimeError("metadata mismatch")
+          if hashlib.sha256(image).hexdigest()!="2d20674ad0f01e10b201bfb17e637197ee691851d4c85c9dfb88b24c40d9a3f3" or not image.startswith(b"\xff\xd8"):raise RuntimeError("digest mismatch")
+          print("REVIEWED_IMAGE "+json.dumps(meta),flush=True)
+          encoded=base64.b64encode(image).decode("ascii")
+          for i in range(0,len(encoded),3000):print("REVIEWED_B64 "+encoded[i:i+3000],flush=True)
+          print("REVIEWED_END",flush=True)
+          PY
