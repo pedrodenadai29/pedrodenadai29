@@ -1,0 +1,183 @@
+name: Revisão visual isolada do portfólio
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/portfolio-previews.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  previews:
+    name: Prévia real (${{ matrix.repo }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        repo: ['guia-de-diagnostico', 'sap-joule', 'portal-engenharia', 'eficiencia', 'processo-financiamento', 'gestao-de-hub']
+    env:
+      PORTFOLIO_REPO: ${{ matrix.repo }}
+    steps:
+      - name: Preparar ferramentas de captura isolada
+        run: python3 -m pip install playwright==1.56.0 pillow
+      - name: Capturar aplicação local ou gráfico gerado
+        run: |
+          python3 - <<'PY'
+          import base64, functools, http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+          from urllib.parse import urlsplit
+          from PIL import Image, ImageOps
+          from playwright.sync_api import sync_playwright
+          
+          name=os.environ["PORTFOLIO_REPO"]
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"source"
+          subprocess.run(["git","clone","--depth","1","--single-branch","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          sha=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
+          shutil.rmtree(root/".git")
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"preview.jpg"
+          proc=None
+          try:
+              if name=="layout-inteligente-fabrica":
+                  subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
+                  subprocess.run([sys.executable,"layout-inteligente.py"],cwd=root,env={**os.environ,"MPLBACKEND":"Agg"},check=True,timeout=120,stdout=subprocess.DEVNULL)
+                  before=Image.open(root/"layout-inicial.png").convert("RGB")
+                  after=Image.open(root/"layout-otimizado.png").convert("RGB")
+                  thumbs=[]
+                  for im in (before,after):
+                      im.thumbnail((760,660))
+                      thumbs.append(im)
+                  canvas=Image.new("RGB",(1544, max(im.height for im in thumbs)+24),"white")
+                  for i,im in enumerate(thumbs):
+                      canvas.paste(im,(8+i*768+(760-im.width)//2,12))
+                  canvas.save(out,"JPEG",quality=84,optimize=True)
+                  mode="generated-layout-comparison"
+              else:
+                  if name=="dashboard-apontamento-producao":
+                      subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
+                      import pandas as pd
+                      rows=[["SETOR MONTAGEM DE BASE","DEMO-001","DEMO-002","DEMO-003"],["SETOR DE PINTURA","DEMO-004","DEMO-005"],["SETOR ACABAMENTO FINAL","DEMO-006"],["SETOR DE EXPEDIÇÃO","DEMO-007"],["PRODUTO LIBERADO","DEMO-008","DEMO-009"]]
+                      book=pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic.xlsx"
+                      pd.DataFrame(rows).to_excel(book,index=False,header=False)
+                      proc=subprocess.Popen([sys.executable,"APONTAMENTO-DE-PRODUTOS.py"],cwd=root,env={**os.environ,"APONTAMENTO_ARQUIVO_INICIAL":str(book),"APONTAMENTO_DIRETORIO":str(pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic-output"),"APONTAMENTO_DEBUG":"0"},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                      url="http://127.0.0.1:8050/"
+                      mode="synthetic-dashboard"
+                  else:
+                      if name=="processo-financiamento":
+                          (root/"config.js").write_text('window.FINAFLOW_CONFIG = {credentials: {usuario: "demo", senha: "portfolio-demo-only"}};',encoding="utf-8")
+                      if name=="entrada-fiscal":
+                          config=(root/"config.example.js").read_text(encoding="utf-8")
+                          import re
+                          config=re.sub(r'password:\s*""','password: "portfolio-demo-only"',config)
+                          (root/"config.js").write_text(config,encoding="utf-8")
+                      if name=="eficiencia":
+                          (root/"config.js").write_text('window.FACCHINI_EFICIENCIA_CONFIG = {editAccessPassword: "portfolio-demo-only"};',encoding="utf-8")
+                      class Quiet(http.server.SimpleHTTPRequestHandler):
+                          def log_message(self,*args):pass
+                      srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(root)))
+                      threading.Thread(target=srv.serve_forever,daemon=True).start()
+                      url="http://127.0.0.1:"+str(srv.server_port)+("/treinamento.html" if name=="treinamento-comercial" else "/index.html")
+                      mode="local-initial-interface"
+                  for _ in range(60):
+                      try:
+                          with urllib.request.urlopen(url,timeout=1) as r:
+                              if r.status==200:break
+                      except Exception:time.sleep(1)
+                  else:raise RuntimeError("local server did not start")
+                  allowed={"127.0.0.1","localhost","cdn.jsdelivr.net","cdnjs.cloudflare.com","unpkg.com","fonts.googleapis.com","fonts.gstatic.com","cdn.sheetjs.com","code.jquery.com","cdn.plot.ly","cdn.tailwindcss.com","stackpath.bootstrapcdn.com","maxcdn.bootstrapcdn.com","use.fontawesome.com","kit.fontawesome.com","cdn.datatables.net"}
+                  with sync_playwright() as pw:
+                      chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+                      if not chrome:raise RuntimeError("Chrome not installed")
+                      browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--disable-background-networking","--disable-dev-shm-usage","--no-sandbox"])
+                      context=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False,reduced_motion="reduce")
+                      def restrict(route):
+                          parsed=urlsplit(route.request.url)
+                          if parsed.scheme in ("data","blob") or (parsed.scheme in ("http","https") and parsed.hostname in allowed):
+                              route.continue_()
+                          else:route.abort()
+                      context.route("**/*",restrict)
+                      page=context.new_page()
+                      response=page.goto(url,wait_until="domcontentloaded",timeout=45000)
+                      if not response or not response.ok:raise RuntimeError("local page did not load")
+                      # Wait for the actual application, not an arbitrary startup delay.
+                      def gone(selector):
+                          page.wait_for_function("""selector => {
+                              const e=document.querySelector(selector);
+                              if (!e) return true;
+                              const css=getComputedStyle(e);
+                              return css.display==='none'||css.visibility==='hidden'||parseFloat(css.opacity)===0||!e.getClientRects().length;
+                          }""",arg=selector,timeout=45000)
+                      if name=="portal-engenharia":
+                          page.wait_for_function("!document.documentElement.classList.contains('portal-opening')",timeout=45000)
+                          gone("#portalIntro")
+                          page.locator("#heroTitle").wait_for(state="visible",timeout=45000)
+                      elif name=="guia-de-diagnostico":
+                          page.wait_for_function("!document.documentElement.classList.contains('is-loading')",timeout=45000)
+                          gone("#opening-screen")
+                      elif name=="eficiencia":
+                          gone("#splashScreen")
+                          page.wait_for_function("""() => {
+                              const warning=document.querySelector('#e022StartupWarning');
+                              if(warning) return false;
+                              return ['#e013LoginScreen','#app:not(.app-shell--loading)'].some(selector=>{
+                                  const e=document.querySelector(selector);
+                                  return e && e.getClientRects().length && getComputedStyle(e).visibility!=='hidden' && getComputedStyle(e).display!=='none';
+                              });
+                          }""",timeout=45000)
+                      elif name=="processo-financiamento":
+                          gone("#splash-screen")
+                      elif name=="sap-joule":
+                          page.wait_for_function("document.body.innerText.includes('Centro de Conhecimento') && document.body.innerText.includes('capacidade')",timeout=45000)
+                      elif name=="gestao-de-hub":
+                          page.get_by_text("Painel de Gestão Diária",exact=True).wait_for(state="visible",timeout=45000)
+                      try:page.evaluate("Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2000))])")
+                      except Exception:pass
+                      # Use only the normal UI, never alter auth state or retrieve real records.
+                      if name=="processo-financiamento":
+                          try:
+                              password=page.locator('input[type="password"]:visible').first
+                              if password.count():
+                                  user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
+                                  user.fill("demo")
+                                  password.fill("portfolio-demo-only")
+                                  button=page.get_by_role("button",name="Entrar",exact=False).first
+                                  button.click(timeout=2000)
+                                  page.wait_for_timeout(700)
+                                  mode="local-demo-session"
+                          except Exception:pass
+                      if name=="dashboard-apontamento-producao":
+                          page.get_by_text("DEMO-001",exact=True).first.wait_for(timeout=30000)
+                      visible=page.locator("body").inner_text(timeout=10000)
+                      if len(visible.strip())<25:raise RuntimeError("blank preview")
+                      if name=="processo-financiamento":gone("#splash-screen")
+                      if name=="portal-engenharia":gone("#portalIntro")
+                      if name=="guia-de-diagnostico":gone("#opening-screen")
+                      if name=="eficiencia":gone("#splashScreen")
+                      # Wait for finite animations and fonts without modifying the application DOM.
+                      page.evaluate("Promise.race([Promise.allSettled(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished)),new Promise(r=>setTimeout(r,5000))])")
+                      page.screenshot(path=str(out),type="jpeg",quality=82,animations="disabled")
+                      browser.close()
+              with Image.open(out) as original:
+                  img=original.convert("RGB")
+                  img.thumbnail((1440,900))
+                  img.save(out,"JPEG",quality=76,optimize=True)
+              raw=out.read_bytes()
+              if len(raw)>220000:raise RuntimeError("preview too large")
+              print("PREVIEW_INFO "+json.dumps({"repo":name,"sha":sha,"mode":mode,"size":len(raw)}),flush=True)
+              (out.parent/"preview-metadata.json").write_text(json.dumps({"repo":name,"sha":sha,"mode":mode,"size":len(raw)},ensure_ascii=False),encoding="utf-8")
+          finally:
+              if proc:
+                  proc.terminate()
+                  try:proc.wait(timeout=5)
+                  except subprocess.TimeoutExpired:proc.kill()
+          PY
+      - name: Guardar prévia temporária para revisão (sem publicação em README)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-${{ matrix.repo }}
+          path: |
+            ${{ runner.temp }}/preview.jpg
+            ${{ runner.temp }}/preview-metadata.json
+          if-no-files-found: error
+          retention-days: 1
