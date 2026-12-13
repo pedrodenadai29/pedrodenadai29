@@ -1,6 +1,6 @@
 # Pedro Cicilini de Nadai
 
-**Mechanical Engineer | Data Analytics, AI & Software Development | SAP S/4HANA PP Key User**
+**Data Analyst | AI & Software Development | SAP PP Key User | Python, SQL & Power BI | MBA in Data Analytics, AI & Data Science**
 
 *Building digital solutions that connect industrial operations, data and technology.*
 
