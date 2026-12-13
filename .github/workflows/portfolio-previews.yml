@@ -90,7 +90,7 @@ jobs:
                       chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
                       if not chrome:raise RuntimeError("Chrome not installed")
                       browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--disable-background-networking","--disable-dev-shm-usage","--no-sandbox"])
-                      context=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False,reduced_motion="reduce")
+                      context=browser.new_context(viewport={"width":1440,"height":1080 if name=="gestao-de-hub" else 900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False,reduced_motion="reduce")
                       def restrict(route):
                           parsed=urlsplit(route.request.url)
                           if parsed.scheme in ("data","blob") or (parsed.scheme in ("http","https") and parsed.hostname in allowed):
@@ -131,26 +131,27 @@ jobs:
                           page.wait_for_function("document.body.innerText.includes('Centro de Conhecimento') && document.body.innerText.includes('capacidade')",timeout=45000)
                       elif name=="gestao-de-hub":
                           page.get_by_text("Painel de Gestão Diária",exact=True).wait_for(state="visible",timeout=45000)
+                          page.locator("#tabelaDiarioVazio").wait_for(state="visible",timeout=15000)
                       try:page.evaluate("Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2000))])")
                       except Exception:pass
                       # Use only the normal UI, never alter auth state or retrieve real records.
                       if name=="processo-financiamento":
-                          try:
-                              password=page.locator('input[type="password"]:visible').first
-                              if password.count():
-                                  user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
-                                  user.fill("demo")
-                                  password.fill("portfolio-demo-only")
-                                  button=page.get_by_role("button",name="Entrar",exact=False).first
-                                  button.click(timeout=2000)
-                                  page.wait_for_timeout(700)
-                                  mode="local-demo-session"
-                          except Exception:pass
+                          password=page.locator('input[type="password"]:visible').first
+                          password.wait_for(state="visible",timeout=15000)
+                          user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
+                          user.fill("demo")
+                          password.fill("portfolio-demo-only")
+                          page.get_by_role("button",name="Entrar",exact=False).first.click(timeout=5000)
+                          page.locator("#app").wait_for(state="visible",timeout=15000)
+                          page.wait_for_function("document.querySelectorAll('#toast-container .toast').length===0",timeout=15000)
+                          mode="local-demo-session"
                       if name=="dashboard-apontamento-producao":
                           page.get_by_text("DEMO-001",exact=True).first.wait_for(timeout=30000)
                       visible=page.locator("body").inner_text(timeout=10000)
                       if len(visible.strip())<25:raise RuntimeError("blank preview")
-                      if name=="processo-financiamento":gone("#splash-screen")
+                      if name=="processo-financiamento":
+                          gone("#splash-screen")
+                          page.wait_for_function("document.querySelectorAll('#toast-container .toast').length===0",timeout=15000)
                       if name=="portal-engenharia":gone("#portalIntro")
                       if name=="guia-de-diagnostico":gone("#opening-screen")
                       if name=="eficiencia":gone("#splashScreen")
