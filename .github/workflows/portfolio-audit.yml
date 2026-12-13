@@ -56,6 +56,43 @@ jobs:
               report = out / "result.json"
               findings = json.loads(report.read_text()) if report.exists() else []
               counts = dict(collections.Counter(x.get("RuleID","unknown") for x in findings))
+              # Classify only narrowly verified public demo material; no value or location is logged.
+              dispositions=collections.Counter()
+              for finding in findings:
+                  label="unresolved"
+                  try:
+                      raw=str(finding.get("File",""))
+                      rel=raw.removeprefix("/target/").removeprefix("./")
+                      source=(dest/rel).resolve()
+                      if not source.is_relative_to(dest.resolve()) or not source.is_file():
+                          raise ValueError("unavailable source")
+                      ext=source.suffix.lower()
+                      if ext in (".html",".js",".json",".md",".txt",".yaml",".yml",".toml",".py",".ts",".tsx"):
+                          label="unresolved-text"
+                          source_text=source.read_text(encoding="utf-8-sig")
+                          line_no=int(finding.get("StartLine",0))
+                          line=source_text.splitlines()[line_no-1] if line_no>0 else ""
+                          if finding.get("RuleID")=="generic-api-key" and name=="treinamento-comercial" and rel=="treinamento.html":
+                              import base64, hashlib, hmac
+                              for script in re.findall(r"<script\b[^>]*>(.*?)</script>",source_text,re.S|re.I):
+                                  try: admin=json.loads(script).get("security",{}).get("admin",{})
+                                  except (ValueError,AttributeError): continue
+                                  if admin.get("username")!="demo" or admin.get("algorithm")!="PBKDF2-SHA256":continue
+                                  salt=base64.b64decode(admin["salt"],validate=True)
+                                  expected=base64.b64decode(admin["hash"],validate=True)
+                                  calculated=hashlib.pbkdf2_hmac("sha256",b"demo",salt,int(admin["iterations"]),dklen=len(expected))
+                                  if hmac.compare_digest(calculated,expected) and re.fullmatch(r'\s*"(?:hash|salt)"\s*:\s*"[^"]+"\s*,?\s*',line) and (admin["hash"] in line or admin["salt"] in line):
+                                      label="verified-public-demo-verifier"
+                          if finding.get("RuleID")=="generic-api-key" and name=="sap-joule" and rel=="index.html":
+                              match=re.match(r'\s*\{key:"(area|servico|categoria)",label:',line)
+                              if match and "const FILTER_DEFS" in source_text and "actF = {area:[],servico:[],categoria:[]}" in source_text:
+                                  label="verified-ui-filter-key"
+                      else:
+                          label="unresolved-nontext"
+                  except Exception:
+                      label="unresolved"
+                  dispositions[label]+=1
+              print("SECRET_TRIAGE",json.dumps({"repo":name,"dispositions":dict(dispositions)},ensure_ascii=False),flush=True)
               # Report only rule names/counts, never matched text, secret values or source locations.
               print("SECRET_SCAN",json.dumps({"repo":name,"sha":sha,"candidates":len(findings),"rules":counts},ensure_ascii=False),flush=True)
               shutil.rmtree(out)
@@ -108,6 +145,7 @@ jobs:
               return None
           
           inventory=collections.defaultdict(set)
+          source_hosts=collections.defaultdict(set)
           floating=collections.defaultdict(set)
           for name in OWN:
               if name not in states:continue
@@ -124,6 +162,7 @@ jobs:
                           package,version=found
                           if re.fullmatch(r"\d+\.\d+\.\d+(?:-[\w.-]+)?",version):
                               inventory[(package,version)].add(name)
+                              source_hosts[(package,version)].add(urlsplit(raw if not raw.startswith("//") else "https:"+raw).hostname)
                           else:floating[(package,version)].add(name)
                   except (OSError,UnicodeError,ValueError):
                       pass
@@ -137,13 +176,49 @@ jobs:
                   if len(results)!=len(keys):raise ValueError("response count")
                   for (p,v),row in zip(keys,results):
                       ids=[x["id"] for x in row.get("vulns",[])]
-                      print("CDN_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(inventory[(p,v)]),"advisories":ids,"partial":bool(row.get("next_page_token"))},ensure_ascii=False),flush=True)
+                      # OSV imports npm-registry ranges; official SheetJS CDN includes the patched releases.
+                      # Keep raw advisory IDs; disposition is limited to the two documented advisories and exact CDN release.
+                      resolved=[]
+                      if p=="xlsx" and v=="0.20.3" and source_hosts[(p,v)]=={"cdn.sheetjs.com"}:
+                          resolved=sorted(set(ids)&{"GHSA-4r6h-8v6p-xvw6","GHSA-5pgg-2g8v-p4x9"})
+                      print("CDN_AUDIT",json.dumps({"package":p,"version":v,"repos":sorted(inventory[(p,v)]),"advisories":ids,"not_applicable_official_cdn":resolved,"remaining":[x for x in ids if x not in resolved],"partial":bool(row.get("next_page_token"))},ensure_ascii=False),flush=True)
               except Exception as exc:
                   print("CDN_AUDIT_ERROR",type(exc).__name__,flush=True)
                   errors.append("OSV")
           for (p,v),names in sorted(floating.items()):
               print("CDN_FLOATING",json.dumps({"package":p,"version":v,"repos":sorted(names)},ensure_ascii=False),flush=True)
           
+          # pnpm v9 lockfile: OSV exact package/version audit, no installation or script execution.
+          def audit_pnpm(lock):
+              data=lock.read_text(encoding="utf-8")
+              if not re.search(r"^lockfileVersion:\s*['\"]?9\.0['\"]?\s*$",data,re.M):
+                  raise ValueError("unsupported lockfile version")
+              section=re.search(r"^packages:\s*\n(.*?)(?=^\S|\Z)",data,re.M|re.S)
+              if not section:raise ValueError("package section missing")
+              entries=[]
+              skipped=0
+              for key in re.findall(r"^  (?!\s)(?:'([^'\n]+)'|\"([^\"\n]+)\"|([^:\n]+)):\s*$",section.group(1),re.M):
+                  key=next(v for v in key if v)
+                  m=re.fullmatch(r"((?:@[\w.-]+/)?[\w.-]+)@(\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)",key)
+                  if m:entries.append(m.groups())
+                  else:skipped+=1
+              entries=sorted(set(entries))
+              if not entries or skipped:raise ValueError("unrecognized package keys")
+              affected=set()
+              advisories=set()
+              for start in range(0,len(entries),100):
+                  batch=entries[start:start+100]
+                  query={"queries":[{"package":{"ecosystem":"npm","name":p},"version":v} for p,v in batch]}
+                  req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps(query).encode(),headers={"Content-Type":"application/json"},method="POST")
+                  with urllib.request.urlopen(req,timeout=60) as res: response=json.load(res)
+                  results=response.get("results",[])
+                  if len(results)!=len(batch) or any(row.get("next_page_token") for row in results):
+                      raise ValueError("partial OSV result")
+                  for entry,row in zip(batch,results):
+                      ids=[x["id"] for x in row.get("vulns",[])]
+                      if ids:affected.add(entry);advisories.update(ids)
+              return {"packages":len(entries),"affected_versions":len(affected),"advisories":len(advisories)}
+
           # npm/pnpm audits in forks, using existing lockfiles. No package lifecycle scripts.
           for name in FORKS:
               if name not in states:continue
@@ -152,7 +227,11 @@ jobs:
               for lock in locks:
                   if not (lock.parent/"package.json").is_file():continue
                   try:
-                      args=["npm","audit","--package-lock-only","--ignore-scripts","--json","--registry=https://registry.npmjs.org/"] if lock.name=="package-lock.json" else ["npx","--yes","--package=pnpm@9.15.9","pnpm","audit","--json","--registry=https://registry.npmjs.org/"]
+                      if lock.name=="pnpm-lock.yaml":
+                          result=audit_pnpm(lock)
+                          print("FORK_PNPM_OSV",json.dumps({"repo":name,**result},ensure_ascii=False),flush=True)
+                          continue
+                      args=["npm","audit","--package-lock-only","--ignore-scripts","--json","--registry=https://registry.npmjs.org/"]
                       r=cmd(args,cwd=lock.parent,timeout=150,env={**os.environ,"npm_config_ignore_scripts":"true","npm_config_registry":"https://registry.npmjs.org/","CI":"true"})
                       d=json.loads(r.stdout)
                       meta=d.get("metadata",{}).get("vulnerabilities")
@@ -165,134 +244,4 @@ jobs:
           print("AUDIT_SUMMARY",json.dumps({"repos_scanned":sum(x[2] is not None for x in states.values()),"expected":len(OWN+FORKS),"candidate_total":sum(x[2] or 0 for x in states.values()),"errors":errors,"exact_cdn_versions":len(keys),"floating_cdn_versions":len(floating)}),flush=True)
           if errors:raise SystemExit(2)
           if any((v[2] or 0)>0 for v in states.values()):raise SystemExit(3)
-          PY
-  previews:
-    name: Prévia real (${{ matrix.repo }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        repo: ['guia-de-diagnostico', 'sap-joule', 'gestao-de-hub', 'portal-engenharia', 'treinamento-comercial', 'gestao-de-retrabalho', 'eficiencia', 'entrada-fiscal', 'processo-financiamento', 'dashboard-apontamento-producao', 'layout-inteligente-fabrica']
-    env:
-      PORTFOLIO_REPO: ${{ matrix.repo }}
-    steps:
-      - name: Preparar ferramentas de captura isolada
-        run: python3 -m pip install playwright==1.56.0 pillow
-      - name: Capturar aplicação local ou gráfico gerado
-        run: |
-          python3 - <<'PY'
-          import base64, functools, http.server, json, os, pathlib, shutil, subprocess, sys, tempfile, threading, time, urllib.request
-          from urllib.parse import urlsplit
-          from PIL import Image, ImageOps
-          from playwright.sync_api import sync_playwright
-          
-          name=os.environ["PORTFOLIO_REPO"]
-          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"source"
-          subprocess.run(["git","clone","--depth","1","--single-branch","--branch","main","--no-tags","https://github.com/pedrodenadai29/"+name+".git",str(root)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-          sha=subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()
-          shutil.rmtree(root/".git")
-          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"preview.jpg"
-          proc=None
-          try:
-              if name=="layout-inteligente-fabrica":
-                  subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
-                  subprocess.run([sys.executable,"layout-inteligente.py"],cwd=root,env={**os.environ,"MPLBACKEND":"Agg"},check=True,timeout=120,stdout=subprocess.DEVNULL)
-                  before=Image.open(root/"layout-inicial.png").convert("RGB")
-                  after=Image.open(root/"layout-otimizado.png").convert("RGB")
-                  thumbs=[]
-                  for im in (before,after):
-                      im.thumbnail((760,660))
-                      thumbs.append(im)
-                  canvas=Image.new("RGB",(1544, max(im.height for im in thumbs)+24),"white")
-                  for i,im in enumerate(thumbs):
-                      canvas.paste(im,(8+i*768+(760-im.width)//2,12))
-                  canvas.save(out,"JPEG",quality=84,optimize=True)
-                  mode="generated-layout-comparison"
-              else:
-                  if name=="dashboard-apontamento-producao":
-                      subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
-                      import pandas as pd
-                      rows=[["SETOR MONTAGEM DE BASE","DEMO-001","DEMO-002","DEMO-003"],["SETOR DE PINTURA","DEMO-004","DEMO-005"],["SETOR ACABAMENTO FINAL","DEMO-006"],["SETOR DE EXPEDIÇÃO","DEMO-007"],["PRODUTO LIBERADO","DEMO-008","DEMO-009"]]
-                      book=pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic.xlsx"
-                      pd.DataFrame(rows).to_excel(book,index=False,header=False)
-                      proc=subprocess.Popen([sys.executable,"APONTAMENTO-DE-PRODUTOS.py"],cwd=root,env={**os.environ,"APONTAMENTO_ARQUIVO_INICIAL":str(book),"APONTAMENTO_DIRETORIO":str(pathlib.Path(os.environ["RUNNER_TEMP"])/"synthetic-output"),"APONTAMENTO_DEBUG":"0"},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                      url="http://127.0.0.1:8050/"
-                      mode="synthetic-dashboard"
-                  else:
-                      if name=="processo-financiamento":
-                          (root/"config.js").write_text('window.FINAFLOW_CONFIG = {credentials: {usuario: "demo", senha: "portfolio-demo-only"}};',encoding="utf-8")
-                      if name=="entrada-fiscal":
-                          config=(root/"config.example.js").read_text(encoding="utf-8")
-                          import re
-                          config=re.sub(r'password:\s*""','password: "portfolio-demo-only"',config)
-                          (root/"config.js").write_text(config,encoding="utf-8")
-                      if name=="eficiencia":
-                          (root/"config.js").write_text('window.FACCHINI_EFICIENCIA_CONFIG = {editAccessPassword: "portfolio-demo-only"};',encoding="utf-8")
-                      class Quiet(http.server.SimpleHTTPRequestHandler):
-                          def log_message(self,*args):pass
-                      srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(root)))
-                      threading.Thread(target=srv.serve_forever,daemon=True).start()
-                      url="http://127.0.0.1:"+str(srv.server_port)+("/treinamento.html" if name=="treinamento-comercial" else "/index.html")
-                      mode="local-initial-interface"
-                  for _ in range(60):
-                      try:
-                          with urllib.request.urlopen(url,timeout=1) as r:
-                              if r.status==200:break
-                      except Exception:time.sleep(1)
-                  else:raise RuntimeError("local server did not start")
-                  allowed={"127.0.0.1","localhost","cdn.jsdelivr.net","cdnjs.cloudflare.com","unpkg.com","fonts.googleapis.com","fonts.gstatic.com","cdn.sheetjs.com","code.jquery.com","cdn.plot.ly","cdn.tailwindcss.com","stackpath.bootstrapcdn.com","maxcdn.bootstrapcdn.com","use.fontawesome.com","kit.fontawesome.com","cdn.datatables.net"}
-                  with sync_playwright() as pw:
-                      chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
-                      if not chrome:raise RuntimeError("Chrome not installed")
-                      browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--disable-background-networking","--disable-dev-shm-usage","--no-sandbox"])
-                      context=browser.new_context(viewport={"width":1440,"height":900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False)
-                      def restrict(route):
-                          parsed=urlsplit(route.request.url)
-                          if parsed.scheme in ("data","blob") or (parsed.scheme in ("http","https") and parsed.hostname in allowed):
-                              route.continue_()
-                          else:route.abort()
-                      context.route("**/*",restrict)
-                      page=context.new_page()
-                      response=page.goto(url,wait_until="domcontentloaded",timeout=45000)
-                      if not response or not response.ok:raise RuntimeError("local page did not load")
-                      page.wait_for_timeout(1400)
-                      try:page.evaluate("Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2000))])")
-                      except Exception:pass
-                      # Use only the normal UI, never alter auth state or retrieve real records.
-                      if name=="processo-financiamento":
-                          try:
-                              password=page.locator('input[type="password"]:visible').first
-                              if password.count():
-                                  user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
-                                  user.fill("demo")
-                                  password.fill("portfolio-demo-only")
-                                  button=page.get_by_role("button",name="Entrar",exact=False).first
-                                  button.click(timeout=2000)
-                                  page.wait_for_timeout(700)
-                                  mode="local-demo-session"
-                          except Exception:pass
-                      if name=="dashboard-apontamento-producao":
-                          page.get_by_text("DEMO-001",exact=True).first.wait_for(timeout=30000)
-                      visible=page.locator("body").inner_text(timeout=10000)
-                      if len(visible.strip())<25:raise RuntimeError("blank preview")
-                      page.screenshot(path=str(out),type="jpeg",quality=82,animations="disabled")
-                      browser.close()
-              with Image.open(out) as original:
-                  img=original.convert("RGB")
-                  img.thumbnail((1440,900))
-                  img.save(out,"JPEG",quality=76,optimize=True)
-              raw=out.read_bytes()
-              if len(raw)>220000:raise RuntimeError("preview too large")
-              print("PREVIEW_INFO "+json.dumps({"repo":name,"sha":sha,"mode":mode,"size":len(raw)}),flush=True)
-              encoded=base64.b64encode(raw).decode()
-              for i in range(0,len(encoded),3000):
-                  print("PREVIEW_B64 "+encoded[i:i+3000],flush=True)
-              print("PREVIEW_END",flush=True)
-          finally:
-              if proc:
-                  proc.terminate()
-                  try:proc.wait(timeout=5)
-                  except subprocess.TimeoutExpired:proc.kill()
           PY
