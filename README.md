@@ -34,35 +34,35 @@ Selected public projects in software development, analytics, industrial engineer
 
 | Project | Focus |
 | --- | --- |
-| [Production Efficiency Management](https://github.com/pedrodenadai29/eficiencia) | Production efficiency, capacity analysis, operational workflows and management reporting |
-| [Industrial Time Study Management](https://github.com/pedrodenadai29/gestao-de-tempos) | Industrial time studies, production routings, deviation analysis and review cycles |
-| [Continuous Improvement Management](https://github.com/pedrodenadai29/melhoria-continua) | Improvement initiatives, KPIs and management indicators |
-| [Rework Management](https://github.com/pedrodenadai29/gestao-de-retrabalho) | Rework requests, workflow stages and operational tracking |
-| [Material Flow & Hub Management](https://github.com/pedrodenadai29/gestao-de-hub) | Internal material-flow tracking, discrepancy management and operational indicators |
-| [Sheet Metal Management](https://github.com/pedrodenadai29/solicitacao-de-chapas) | Sheet-metal requests, material records and consumption tracking; frontend with external backend dependencies |
-| [Goods Receiving & Fiscal Validation](https://github.com/pedrodenadai29/entrada-fiscal) | Receiving workflows, fiscal and operational validation, and traceability |
-| [Production Tracking Dashboard](https://github.com/pedrodenadai29/dashboard-apontamento-producao) | Product movement across production stages, progress indicators and exportable history |
-| [Paint Quality Monitoring](https://github.com/pedrodenadai29/controle-qualidade-pintura) | Measurement tracking and quality-control visualization by shift |
+| [Production Efficiency Management](https://github.com/pedrodenadai29/production-efficiency-management) | Production efficiency, capacity analysis, operational workflows and management reporting |
+| [Industrial Time Study Management](https://github.com/pedrodenadai29/industrial-time-study-management) | Industrial time studies, production routings, deviation analysis and review cycles |
+| [Continuous Improvement Management](https://github.com/pedrodenadai29/continuous-improvement-management) | Improvement initiatives, KPIs and management indicators |
+| [Rework Management](https://github.com/pedrodenadai29/rework-management) | Rework requests, workflow stages and operational tracking |
+| [Material Flow & Hub Management](https://github.com/pedrodenadai29/material-flow-management) | Internal material-flow tracking, discrepancy management and operational indicators |
+| [Sheet Metal Management](https://github.com/pedrodenadai29/sheet-metal-management) | Sheet-metal requests, material records and consumption tracking; frontend with external backend dependencies |
+| [Goods Receiving & Fiscal Validation](https://github.com/pedrodenadai29/goods-receiving-fiscal-validation) | Receiving workflows, fiscal and operational validation, and traceability |
+| [Production Tracking Dashboard](https://github.com/pedrodenadai29/production-tracking-dashboard) | Product movement across production stages, progress indicators and exportable history |
+| [Paint Quality Monitoring](https://github.com/pedrodenadai29/paint-quality-monitoring) | Measurement tracking and quality-control visualization by shift |
 
 ### Analytics, optimization & knowledge tools
 
 | Project | Focus |
 | --- | --- |
-| [Robotic Welding Order Allocation](https://github.com/pedrodenadai29/distribuicao-ordens-robos) | Rule-based production order allocation and historical utilization analysis in Python |
-| [Tube Cutting Optimization](https://github.com/pedrodenadai29/otimizacao-corte-tubos) | Heuristic cutting allocation and material waste estimation |
-| [Intelligent Factory Layout](https://github.com/pedrodenadai29/layout-inteligente-fabrica) | Simulated annealing prototype for industrial layout analysis |
-| [NCM/TIPI Classification Auditor](https://github.com/pedrodenadai29/ncm-auditor) | Assisted classification review using textual similarity and candidate ranking |
-| [Industrial Troubleshooting Guide](https://github.com/pedrodenadai29/guia-de-diagnostico) | Searchable troubleshooting guidance and a responsive industrial-support PWA |
-| [SAP Joule Knowledge Center](https://github.com/pedrodenadai29/sap-joule) | Searchable reference catalog of SAP Joule capabilities and prompt examples |
+| [Robotic Welding Order Allocation](https://github.com/pedrodenadai29/robotic-welding-order-allocation) | Rule-based production order allocation and historical utilization analysis in Python |
+| [Tube Cutting Optimization](https://github.com/pedrodenadai29/tube-cutting-optimization) | Heuristic cutting allocation and material waste estimation |
+| [Intelligent Factory Layout](https://github.com/pedrodenadai29/factory-layout-optimization) | Simulated annealing prototype for industrial layout analysis |
+| [NCM/TIPI Classification Auditor](https://github.com/pedrodenadai29/ncm-classification-auditor) | Assisted classification review using textual similarity and candidate ranking |
+| [Industrial Troubleshooting Guide](https://github.com/pedrodenadai29/industrial-troubleshooting-guide) | Searchable troubleshooting guidance and a responsive industrial-support PWA |
+| [SAP Joule Knowledge Center](https://github.com/pedrodenadai29/sap-joule-knowledge-center) | Searchable reference catalog of SAP Joule capabilities and prompt examples |
 
 ### Business applications & knowledge management
 
 | Project | Focus |
 | --- | --- |
-| [Product Information Management](https://github.com/pedrodenadai29/detalhes-dos-produtos) | Product catalog, technical attachments and review progress; frontend with external service dependencies |
-| [Process Engineering Portal](https://github.com/pedrodenadai29/portal-engenharia) | Engineering knowledge, synthetic MES demonstration and local information assistant |
-| [Financing Process Management](https://github.com/pedrodenadai29/processo-financiamento) | Local prototype for financing workflows, records and management reports |
-| [Sales Training Library](https://github.com/pedrodenadai29/treinamento-comercial) | Local training catalog organized by topics, with content management |
+| [Product Information Management](https://github.com/pedrodenadai29/product-information-management) | Product catalog, technical attachments and review progress; frontend with external service dependencies |
+| [Process Engineering Portal](https://github.com/pedrodenadai29/process-engineering-portal) | Engineering knowledge, synthetic MES demonstration and local information assistant |
+| [Financing Process Management](https://github.com/pedrodenadai29/financing-process-management) | Local prototype for financing workflows, records and management reports |
+| [Sales Training Library](https://github.com/pedrodenadai29/sales-training-library) | Local training catalog organized by topics, with content management |
 
 [Explore all public repositories](https://github.com/pedrodenadai29?tab=repositories). Forked repositories retain their original authorship and attribution and are distinct from the portfolio projects listed above.
 

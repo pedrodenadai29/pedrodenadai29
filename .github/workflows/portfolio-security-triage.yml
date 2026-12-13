@@ -19,7 +19,7 @@ jobs:
           import base64, collections, hashlib, hmac, json, os, pathlib, re, subprocess, tempfile
 
           OWNER="pedrodenadai29"
-          REPOS=("sap-joule","treinamento-comercial")
+          REPOS=("sap-joule-knowledge-center","sales-training-library")
           IMAGE="ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
           def cmd(args,timeout=180):
               return subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=timeout,env={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"})
@@ -28,7 +28,7 @@ jobs:
               raw=str(finding.get("File","")).replace("\\","/")
               for prefix in ("/target/","/repo/","target/","repo/","./"):
                   if raw.startswith(prefix):raw=raw[len(prefix):]
-              expected={"sap-joule":"index.html","treinamento-comercial":"treinamento.html"}[repo]
+              expected={"sap-joule-knowledge-center":"index.html","sales-training-library":"treinamento.html"}[repo]
               if raw!=expected:return None,"other-file"
               if history:
                   commit=str(finding.get("Commit",""))
@@ -52,7 +52,7 @@ jobs:
               if not 1<=first<=last<=len(lines):return "unresolved-line-range"
               block="\n".join(lines[first-1:last])
               if secret not in block:return "unresolved-source-mismatch"
-              if repo=="sap-joule":
+              if repo=="sap-joule-knowledge-center":
                   # Allow only exact literals in the three existing UI filter definitions.
                   # Do not allowlist the file, rule, repository, or arbitrary strings.
                   definitions=re.search(r"const FILTER_DEFS\s*=\s*\[(.*?)\n\s*\];",source,re.S)
@@ -69,7 +69,7 @@ jobs:
                       if re.match(r'^\s*descricao:\s*"',description_line) and re.search(r'\bAPIs?:\s*'+re.escape(secret)+r'(?=[\s,;."()])',description_line):
                           return "verified-public-api-documentation"
                   return "unresolved-sap-content"
-              if repo=="treinamento-comercial" and first==last:
+              if repo=="sales-training-library" and first==last:
                   # Exact namespace of the browser's public theme/playback preferences.
                   preference_key="guia-comercial-preferencias-v1"
                   if (secret==preference_key

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repo: [controle-qualidade-pintura, distribuicao-ordens-robos, otimizacao-corte-tubos]
+        repo: [paint-quality-monitoring, robotic-welding-order-allocation, tube-cutting-optimization]
     env:
       TARGET: ${{ matrix.repo }}
     steps:
@@ -26,9 +26,9 @@ jobs:
           from collections import OrderedDict
 
           refs={
-              "controle-qualidade-pintura":"147a352cbe3dadf5745a61d34f45b69859d43b42",
-              "distribuicao-ordens-robos":"6b2e1856bd64cd519726b8d711b51d7171712a33",
-              "otimizacao-corte-tubos":"021357041369d5c53318dde993c7f4fc0dcdffcd"
+              "paint-quality-monitoring":"147a352cbe3dadf5745a61d34f45b69859d43b42",
+              "robotic-welding-order-allocation":"d8ae3ed4fa8bb90535a798a8c8da6de1db17a0b7",
+              "tube-cutting-optimization":"021357041369d5c53318dde993c7f4fc0dcdffcd"
           }
           name=os.environ["TARGET"]
           sha=refs[name]
@@ -45,14 +45,14 @@ jobs:
               run([python,"-m","pip","install","-r",str(root/"requirements.txt"),"Pillow"])
               run([python,"-c","from PIL import Image"])
               env={**os.environ,"MPLBACKEND":"Agg","PYTHONIOENCODING":"utf-8"}
-              if name=="controle-qualidade-pintura":
+              if name=="paint-quality-monitoring":
                   for shift,vals in (("DIA",[[76,79,82,78],[73,80,84,81]]),("NOITE",[[77,81,79,82],[74,78,80,83]])):
                       lines=[f"{day+1:02d}/12/2026, DEMO-{i+1:02d}, {v}\n" for i,series in enumerate(vals) for day,v in enumerate(series)]
                       (data/f"DADOS-PINTURA-{shift}.txt").write_text("".join(lines),encoding="utf-8")
                   run([python,str(root/"PINTURA-DIA-E-NOITE.py")],cwd=data,input="\n\n",text=True,env={**env,"PINTURA_DIRETORIO":str(data),"PINTURA_SAIDA":str(out)})
                   candidates=list(out.glob("PINTURA_DIA_*.png"))
                   mode="synthetic-measurement-chart"
-              elif name=="distribuicao-ordens-robos":
+              elif name=="robotic-welding-order-allocation":
                   ids=[f"999{i:04d}01" for i in range(1,7)]
                   times=[5,7,6,8,9,4];qty=[30,42,50,25,40,55]
                   csv=data/"demo.csv";csv.write_text("id;tempo\n"+"".join(f"{i};{t}\n" for i,t in zip(ids,times)),encoding="utf-8")

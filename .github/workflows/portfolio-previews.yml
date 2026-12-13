@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        repo: ['guia-de-diagnostico', 'sap-joule', 'portal-engenharia', 'eficiencia', 'processo-financiamento', 'gestao-de-hub']
+        repo: ['industrial-troubleshooting-guide', 'sap-joule-knowledge-center', 'process-engineering-portal', 'production-efficiency-management', 'financing-process-management', 'material-flow-management']
     env:
       PORTFOLIO_REPO: ${{ matrix.repo }}
     steps:
@@ -39,7 +39,7 @@ jobs:
           out=pathlib.Path(os.environ["RUNNER_TEMP"])/"preview.jpg"
           proc=None
           try:
-              if name=="layout-inteligente-fabrica":
+              if name=="factory-layout-optimization":
                   subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
                   subprocess.run([sys.executable,"layout-inteligente.py"],cwd=root,env={**os.environ,"MPLBACKEND":"Agg"},check=True,timeout=120,stdout=subprocess.DEVNULL)
                   before=Image.open(root/"layout-inicial.png").convert("RGB")
@@ -54,7 +54,7 @@ jobs:
                   canvas.save(out,"JPEG",quality=84,optimize=True)
                   mode="generated-layout-comparison"
               else:
-                  if name=="dashboard-apontamento-producao":
+                  if name=="production-tracking-dashboard":
                       subprocess.run([sys.executable,"-m","pip","install","-r",str(root/"requirements.txt")],check=True,stdout=subprocess.DEVNULL)
                       import pandas as pd
                       rows=[["SETOR MONTAGEM DE BASE","DEMO-001","DEMO-002","DEMO-003"],["SETOR DE PINTURA","DEMO-004","DEMO-005"],["SETOR ACABAMENTO FINAL","DEMO-006"],["SETOR DE EXPEDIÇÃO","DEMO-007"],["PRODUTO LIBERADO","DEMO-008","DEMO-009"]]
@@ -64,20 +64,20 @@ jobs:
                       url="http://127.0.0.1:8050/"
                       mode="synthetic-dashboard"
                   else:
-                      if name=="processo-financiamento":
+                      if name=="financing-process-management":
                           (root/"config.js").write_text('window.FINAFLOW_CONFIG = {credentials: {usuario: "demo", senha: "portfolio-demo-only"}};',encoding="utf-8")
-                      if name=="entrada-fiscal":
+                      if name=="goods-receiving-fiscal-validation":
                           config=(root/"config.example.js").read_text(encoding="utf-8")
                           import re
                           config=re.sub(r'password:\s*""','password: "portfolio-demo-only"',config)
                           (root/"config.js").write_text(config,encoding="utf-8")
-                      if name=="eficiencia":
+                      if name=="production-efficiency-management":
                           (root/"config.js").write_text('window.FACCHINI_EFICIENCIA_CONFIG = {editAccessPassword: "portfolio-demo-only"};',encoding="utf-8")
                       class Quiet(http.server.SimpleHTTPRequestHandler):
                           def log_message(self,*args):pass
                       srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(root)))
                       threading.Thread(target=srv.serve_forever,daemon=True).start()
-                      url="http://127.0.0.1:"+str(srv.server_port)+("/treinamento.html" if name=="treinamento-comercial" else "/index.html")
+                      url="http://127.0.0.1:"+str(srv.server_port)+("/treinamento.html" if name=="sales-training-library" else "/index.html")
                       mode="local-initial-interface"
                   for _ in range(60):
                       try:
@@ -90,7 +90,7 @@ jobs:
                       chrome=shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
                       if not chrome:raise RuntimeError("Chrome not installed")
                       browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--disable-background-networking","--disable-dev-shm-usage","--no-sandbox"])
-                      context=browser.new_context(viewport={"width":1440,"height":1080 if name=="gestao-de-hub" else 900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False,reduced_motion="reduce")
+                      context=browser.new_context(viewport={"width":1440,"height":1080 if name=="material-flow-management" else 900},device_scale_factor=1,locale="pt-BR",service_workers="block",accept_downloads=False,reduced_motion="reduce")
                       def restrict(route):
                           parsed=urlsplit(route.request.url)
                           if parsed.scheme in ("data","blob") or (parsed.scheme in ("http","https") and parsed.hostname in allowed):
@@ -108,14 +108,14 @@ jobs:
                               const css=getComputedStyle(e);
                               return css.display==='none'||css.visibility==='hidden'||parseFloat(css.opacity)===0||!e.getClientRects().length;
                           }""",arg=selector,timeout=45000)
-                      if name=="portal-engenharia":
+                      if name=="process-engineering-portal":
                           page.wait_for_function("!document.documentElement.classList.contains('portal-opening')",timeout=45000)
                           gone("#portalIntro")
                           page.locator("#heroTitle").wait_for(state="visible",timeout=45000)
-                      elif name=="guia-de-diagnostico":
+                      elif name=="industrial-troubleshooting-guide":
                           page.wait_for_function("!document.documentElement.classList.contains('is-loading')",timeout=45000)
                           gone("#opening-screen")
-                      elif name=="eficiencia":
+                      elif name=="production-efficiency-management":
                           gone("#splashScreen")
                           page.wait_for_function("""() => {
                               const warning=document.querySelector('#e022StartupWarning');
@@ -125,17 +125,17 @@ jobs:
                                   return e && e.getClientRects().length && getComputedStyle(e).visibility!=='hidden' && getComputedStyle(e).display!=='none';
                               });
                           }""",timeout=45000)
-                      elif name=="processo-financiamento":
+                      elif name=="financing-process-management":
                           gone("#splash-screen")
-                      elif name=="sap-joule":
+                      elif name=="sap-joule-knowledge-center":
                           page.wait_for_function("document.body.innerText.includes('Centro de Conhecimento') && document.body.innerText.includes('capacidade')",timeout=45000)
-                      elif name=="gestao-de-hub":
+                      elif name=="material-flow-management":
                           page.get_by_text("Painel de Gestão Diária",exact=True).wait_for(state="visible",timeout=45000)
                           page.locator("#tabelaDiarioVazio").wait_for(state="visible",timeout=15000)
                       try:page.evaluate("Promise.race([document.fonts.ready, new Promise(r=>setTimeout(r, 2000))])")
                       except Exception:pass
                       # Use only the normal UI, never alter auth state or retrieve real records.
-                      if name=="processo-financiamento":
+                      if name=="financing-process-management":
                           password=page.locator('input[type="password"]:visible').first
                           password.wait_for(state="visible",timeout=15000)
                           user=page.locator('input[type="text"]:visible, input[type="email"]:visible').first
@@ -145,16 +145,16 @@ jobs:
                           page.locator("#app").wait_for(state="visible",timeout=15000)
                           page.wait_for_function("document.querySelectorAll('#toast-container .toast').length===0",timeout=15000)
                           mode="local-demo-session"
-                      if name=="dashboard-apontamento-producao":
+                      if name=="production-tracking-dashboard":
                           page.get_by_text("DEMO-001",exact=True).first.wait_for(timeout=30000)
                       visible=page.locator("body").inner_text(timeout=10000)
                       if len(visible.strip())<25:raise RuntimeError("blank preview")
-                      if name=="processo-financiamento":
+                      if name=="financing-process-management":
                           gone("#splash-screen")
                           page.wait_for_function("document.querySelectorAll('#toast-container .toast').length===0",timeout=15000)
-                      if name=="portal-engenharia":gone("#portalIntro")
-                      if name=="guia-de-diagnostico":gone("#opening-screen")
-                      if name=="eficiencia":gone("#splashScreen")
+                      if name=="process-engineering-portal":gone("#portalIntro")
+                      if name=="industrial-troubleshooting-guide":gone("#opening-screen")
+                      if name=="production-efficiency-management":gone("#splashScreen")
                       # Wait for finite animations and fonts without modifying the application DOM.
                       page.evaluate("Promise.race([Promise.allSettled(document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished)),new Promise(r=>setTimeout(r,5000))])")
                       page.screenshot(path=str(out),type="jpeg",quality=82,animations="disabled")

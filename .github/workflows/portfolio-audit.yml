@@ -21,7 +21,7 @@ jobs:
           from html.parser import HTMLParser
           from urllib.parse import urlsplit
           
-          OWN = ["controle-qualidade-pintura","dashboard-apontamento-producao","detalhes-dos-produtos","distribuicao-ordens-robos","eficiencia","entrada-fiscal","gestao-de-hub","gestao-de-retrabalho","gestao-de-tempos","guia-de-diagnostico","layout-inteligente-fabrica","melhoria-continua","ncm-auditor","otimizacao-corte-tubos","portal-engenharia","processo-financiamento","sap-joule","solicitacao-de-chapas","treinamento-comercial","pedrodenadai29"]
+          OWN = ["paint-quality-monitoring","production-tracking-dashboard","product-information-management","robotic-welding-order-allocation","production-efficiency-management","goods-receiving-fiscal-validation","material-flow-management","rework-management","industrial-time-study-management","industrial-troubleshooting-guide","factory-layout-optimization","continuous-improvement-management","ncm-classification-auditor","tube-cutting-optimization","process-engineering-portal","financing-process-management","sap-joule-knowledge-center","sheet-metal-management","sales-training-library","pedrodenadai29"]
           BASE = pathlib.Path(os.environ["RUNNER_TEMP"]) / "portfolio-current"
           BASE.mkdir()
           RULES = BASE / "rules"
@@ -36,7 +36,7 @@ jobs:
               raw=str(finding.get("File","")).replace("\\","/")
               for prefix in ("/target/","/repo/","target/","repo/","./"):
                   if raw.startswith(prefix):raw=raw[len(prefix):]
-              expected={"sap-joule":"index.html","treinamento-comercial":"treinamento.html"}[repo]
+              expected={"sap-joule-knowledge-center":"index.html","sales-training-library":"treinamento.html"}[repo]
               if raw!=expected:return None,"other-file"
               if history:
                   commit=str(finding.get("Commit",""))
@@ -92,7 +92,7 @@ jobs:
           def classify(repo,clone,tree,finding,history):
               if finding.get("RuleID")!="generic-api-key":return "unresolved-other-rule"
               if repo=="pedrodenadai29":return classify_profile_reference(clone,tree,finding,history)
-              if repo not in {"sap-joule","treinamento-comercial"}:return "unresolved-other-repository"
+              if repo not in {"sap-joule-knowledge-center","sales-training-library"}:return "unresolved-other-repository"
               source,kind=source_for(repo,clone,tree,finding,history)
               if source is None:return "unresolved-"+kind
               secret=str(finding.get("Secret",""))
@@ -103,7 +103,7 @@ jobs:
               if not 1<=first<=last<=len(lines):return "unresolved-line-range"
               block="\n".join(lines[first-1:last])
               if secret not in block:return "unresolved-source-mismatch"
-              if repo=="sap-joule":
+              if repo=="sap-joule-knowledge-center":
                   # Allow only exact literals in the three existing UI filter definitions.
                   # Do not allowlist the file, rule, repository, or arbitrary strings.
                   definitions=re.search(r"const FILTER_DEFS\s*=\s*\[(.*?)\n\s*\];",source,re.S)
@@ -120,7 +120,7 @@ jobs:
                       if re.match(r'^\s*descricao:\s*"',description_line) and re.search(r'\bAPIs?:\s*'+re.escape(secret)+r'(?=[\s,;."()])',description_line):
                           return "verified-public-api-documentation"
                   return "unresolved-sap-content"
-              if repo=="treinamento-comercial" and first==last:
+              if repo=="sales-training-library" and first==last:
                   # Exact namespace of the browser's public theme/playback preferences.
                   preference_key="guia-comercial-preferencias-v1"
                   if (secret==preference_key

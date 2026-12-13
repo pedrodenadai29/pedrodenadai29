@@ -19,7 +19,7 @@ jobs:
           import collections, concurrent.futures, json, os, pathlib, re, subprocess, tempfile
 
           OWNER="pedrodenadai29"
-          OWN=("controle-qualidade-pintura","dashboard-apontamento-producao","detalhes-dos-produtos","distribuicao-ordens-robos","eficiencia","entrada-fiscal","gestao-de-hub","gestao-de-retrabalho","gestao-de-tempos","guia-de-diagnostico","layout-inteligente-fabrica","melhoria-continua","ncm-auditor","otimizacao-corte-tubos","portal-engenharia","processo-financiamento","sap-joule","solicitacao-de-chapas","treinamento-comercial","pedrodenadai29")
+          OWN=("paint-quality-monitoring","production-tracking-dashboard","product-information-management","robotic-welding-order-allocation","production-efficiency-management","goods-receiving-fiscal-validation","material-flow-management","rework-management","industrial-time-study-management","industrial-troubleshooting-guide","factory-layout-optimization","continuous-improvement-management","ncm-classification-auditor","tube-cutting-optimization","process-engineering-portal","financing-process-management","sap-joule-knowledge-center","sheet-metal-management","sales-training-library","pedrodenadai29")
           ENV={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"}
           def git(root,args,timeout=150):
               r=subprocess.run(["git","-C",str(root)]+args,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=ENV,timeout=timeout)
