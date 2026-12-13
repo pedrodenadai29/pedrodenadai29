@@ -1,14 +1,18 @@
 # Pedro Cicilini de Nadai
 
-**Data Analyst | AI & Software Development | SAP PP Key User | Python, SQL & Power BI | MBA in Data Analytics, AI & Data Science**
+**Mechanical Engineer | Data Analytics, AI & Software Development | SAP S/4HANA PP Key User**
 
-[LinkedIn](https://www.linkedin.com/in/pedronadai/) · [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
+*Building digital solutions that connect industrial operations, data and technology.*
+
+[LinkedIn](https://www.linkedin.com/in/pedrodenadai29/) · [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
 
 ## About me
 
-Mechanical Engineer graduated from UNESP (São Paulo State University), building my career at the intersection of data analytics, artificial intelligence, software development and industrial engineering. I develop digital solutions that connect data, business processes and manufacturing operations, focusing on process automation, decision support, operational efficiency and continuous improvement.
+I am a Mechanical Engineer graduated from UNESP (São Paulo State University), with experience in industrial process engineering, data analytics, artificial intelligence and software development. I combine engineering and technology to develop applications, dashboards and automation tools that improve business processes, support decision-making and drive continuous improvement.
 
-Currently, I work as a SAP PP Key User at Facchini S.A., representing manufacturing in the SAP S/4HANA implementation. My work includes process mapping, improvement opportunities, production planning workflows, Variant Configuration, integrated testing, user training, Center of Excellence initiatives and digital solutions for analysis and automation. I am also pursuing an MBA in Data Analytics, Artificial Intelligence and Data Science at USP/ESALQ.
+At Facchini S.A., I work as a SAP S/4HANA Production Planning (PP) Key User, representing manufacturing in the ERP implementation. My responsibilities include process mapping, Variant Configuration, integrated testing, user training, Center of Excellence initiatives and digital solutions for data analysis and process automation.
+
+I am currently pursuing an MBA in Data Analytics, Artificial Intelligence and Data Science at USP/ESALQ, strengthening my expertise in the application of data and AI to engineering and business challenges.
 
 ## Areas of expertise
 
