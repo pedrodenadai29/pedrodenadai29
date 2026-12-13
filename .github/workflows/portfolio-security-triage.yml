@@ -1,0 +1,131 @@
+name: Triagem restrita dos alertas de segurança
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/portfolio-security-triage.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Classificar ocorrências sem modificar aplicativos ou publicar valores
+        run: |
+          python3 - <<'PY'
+          import base64, collections, hashlib, hmac, json, os, pathlib, re, subprocess, tempfile
+
+          OWNER="pedrodenadai29"
+          REPOS=("sap-joule","treinamento-comercial")
+          IMAGE="ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+          def cmd(args,timeout=180):
+              return subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=timeout,env={**os.environ,"GIT_LFS_SKIP_SMUDGE":"1","GIT_TERMINAL_PROMPT":"0"})
+
+          def source_for(repo,clone,tree,finding,history):
+              raw=str(finding.get("File","")).replace("\\","/")
+              for prefix in ("/target/","/repo/","target/","repo/","./"):
+                  if raw.startswith(prefix):raw=raw[len(prefix):]
+              expected={"sap-joule":"index.html","treinamento-comercial":"treinamento.html"}[repo]
+              if raw!=expected:return None,"other-file"
+              if history:
+                  commit=str(finding.get("Commit",""))
+                  if not re.fullmatch(r"[a-fA-F0-9]{40,64}",commit):return None,"invalid-commit"
+                  r=cmd(["git","-C",str(clone),"show",commit+":"+expected])
+                  if r.returncode:return None,"source-unavailable"
+                  return r.stdout,"expected-file"
+              path=tree/expected
+              if not path.is_file():return None,"source-unavailable"
+              return path.read_text(encoding="utf-8-sig"),"expected-file"
+
+          def classify(repo,clone,tree,finding,history):
+              if finding.get("RuleID")!="generic-api-key":return "unresolved-other-rule"
+              source,kind=source_for(repo,clone,tree,finding,history)
+              if source is None:return "unresolved-"+kind
+              secret=str(finding.get("Secret",""))
+              match=str(finding.get("Match",""))
+              if not secret or secret not in match:return "unresolved-match"
+              first=int(finding.get("StartLine",0));last=int(finding.get("EndLine",0))
+              lines=source.splitlines()
+              if not 1<=first<=last<=len(lines):return "unresolved-line-range"
+              block="\n".join(lines[first-1:last])
+              if secret not in block:return "unresolved-source-mismatch"
+              if repo=="sap-joule":
+                  # Allow only exact literals in the three existing UI filter definitions.
+                  # Do not allowlist the file, rule, repository, or arbitrary strings.
+                  definitions=re.search(r"const FILTER_DEFS\s*=\s*\[(.*?)\n\s*\];",source,re.S)
+                  allowed={"area","servico","categoria","Área de Negócio","Tipo de Capacidade","Tipo de Ação","Transacional","Navegacional","Informacional","Consulta","Análise","Automação","Criação","Modificação","Diagnóstico","baseDeConhecimentoJoule"}
+                  if definitions and "actF = {area:[],servico:[],categoria:[]}" in source and first==last:
+                      line=lines[first-1].strip()
+                      if re.match(r'\{key:"(?:area|servico|categoria)",label:',line) and line in definitions.group(1) and secret in allowed:
+                          return "verified-ui-filter-literal"
+                  # Public literal content is not presumed safe just because the app is static.
+                  return "unresolved-sap-content"
+              if repo=="treinamento-comercial" and first==last:
+                  for script in re.findall(r"<script\b[^>]*>(.*?)</script>",source,re.S|re.I):
+                      try:
+                          admin=json.loads(script).get("security",{}).get("admin",{})
+                          if admin.get("username")!="demo" or admin.get("algorithm")!="PBKDF2-SHA256":continue
+                          salt=base64.b64decode(admin["salt"],validate=True)
+                          expected=base64.b64decode(admin["hash"],validate=True)
+                          iterations=int(admin["iterations"])
+                          if not 1<=iterations<=2_000_000:continue
+                          actual=hashlib.pbkdf2_hmac("sha256",b"demo",salt,iterations,dklen=len(expected))
+                          field=re.fullmatch(r'\s*"(hash|salt)"\s*:\s*"([^"]+)"\s*,?\s*',lines[first-1])
+                          if field and hmac.compare_digest(actual,expected) and field.group(2)==admin[field.group(1)] and secret==field.group(2):
+                              return "verified-public-demo-verifier"
+                      except (ValueError,TypeError,KeyError,AttributeError):continue
+              return "unresolved-demo-content"
+
+          totals={}
+          errors=[]
+          with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
+              base=pathlib.Path(tmp)
+              rules=base/"rules";rules.mkdir()
+              (rules/"config.toml").write_text("[extend]\nuseDefault = true\n")
+              (rules/"empty").write_text("")
+              if cmd(["docker","pull",IMAGE]).returncode:raise SystemExit("Pinned scanner unavailable")
+              for repo in REPOS:
+                  try:
+                      clone=base/("clone-"+repo);tree=base/("tree-"+repo);tree.mkdir()
+                      if cmd(["git","clone","--no-single-branch","--branch","main","https://github.com/"+OWNER+"/"+repo+".git",str(clone)]).returncode:raise RuntimeError("clone")
+                      sha=cmd(["git","-C",str(clone),"rev-parse","HEAD"]).stdout.strip()
+                      if not re.fullmatch(r"[a-fA-F0-9]{40,64}",sha):raise RuntimeError("sha")
+                      with tempfile.TemporaryFile() as archive:
+                          p=subprocess.run(["git","-C",str(clone),"archive","HEAD"],stdout=archive,stderr=subprocess.DEVNULL)
+                          if p.returncode:raise RuntimeError("archive")
+                          archive.seek(0)
+                          import tarfile
+                          with tarfile.open(fileobj=archive) as f:f.extractall(tree,filter="data")
+                      for history in (False,True):
+                          mode="history" if history else "current"
+                          out=base/("report-"+repo+"-"+mode);out.mkdir()
+                          # The scanner report is local, ephemeral and never uploaded or logged.
+                          # Exact values are used solely to verify narrowly defined non-secret literals.
+                          flags=["docker","run","--rm","--network","none","--read-only","-v",str(rules)+":/rules:ro","-v",str(out)+":/out"]
+                          if history:
+                              flags+=["-e","GIT_CONFIG_COUNT=1","-e","GIT_CONFIG_KEY_0=safe.directory","-e","GIT_CONFIG_VALUE_0=/repo","-v",str(clone)+":/repo:ro",IMAGE,"git","--log-opts=--all -m"]
+                          else:flags+=["-v",str(tree)+":/target:ro",IMAGE,"dir"]
+                          flags+=["--config","/rules/config.toml","--gitleaks-ignore-path","/rules/empty","--ignore-gitleaks-allow","--no-banner","--log-level","error","--report-format","json","--report-path","/out/result.json","--exit-code","7","--max-target-megabytes","10","--max-archive-depth","1","/repo" if history else "/target"]
+                          scan=cmd(flags,timeout=240)
+                          report=out/"result.json"
+                          if scan.returncode not in (0,7) or not report.is_file():raise RuntimeError("scan")
+                          findings=json.loads(report.read_text())
+                          counts=collections.Counter()
+                          for finding in findings:
+                              try:label=classify(repo,clone,tree,finding,history)
+                              except Exception:label="unresolved-classifier-error"
+                              counts[label]+=1
+                          unresolved=sum(n for k,n in counts.items() if not k.startswith("verified-"))
+                          totals[repo+"-"+mode]={"findings":len(findings),"unresolved":unresolved}
+                          print("TRIAGE_RESULT",json.dumps({"repo":repo,"sha":sha,"mode":mode,"findings":len(findings),"classifications":dict(counts),"unresolved":unresolved}),flush=True)
+                          report.unlink()
+                  except Exception as exc:
+                      errors.append(repo)
+                      print("TRIAGE_ERROR",json.dumps({"repo":repo,"type":type(exc).__name__}),flush=True)
+          print("TRIAGE_SUMMARY",json.dumps({"checks":len(totals),"errors":errors,"unresolved":sum(x["unresolved"] for x in totals.values())}),flush=True)
+          if errors or len(totals)!=4:raise SystemExit(2)
+          if any(x["unresolved"] for x in totals.values()):raise SystemExit(3)
+          PY
