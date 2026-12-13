@@ -2,7 +2,7 @@
 
 **Data Analyst | Artificial Intelligence | Software Development | SAP PP Key User**
 
-[LinkedIn](https://www.linkedin.com/in/pedrodenadai29/) · [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
+[LinkedIn](https://www.linkedin.com/in/pedronadai/) · [GitHub repositories](https://github.com/pedrodenadai29?tab=repositories)
 
 Mechanical Engineer graduated from UNESP, with experience in data analytics, artificial intelligence and software development. I build digital solutions that connect data, business processes and industrial operations, with a focus on automation, decision support and continuous improvement.
 
